@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cashbook — Personal Finance, Private & Offline</title>
+  
+  <!-- CSS Styles -->
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Offline-safe font loading: fallback to system fonts if offline -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Icons+Outlined&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <div id="app-container">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand" id="brand-logo-btn" title="Go to Dashboard">
+        <div class="brand-icon" data-bind="appIcon">₹</div>
+        <div>
+          <div class="brand-name" data-bind="appName">Cashbook</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Quick Add Transaction Header Button -->
+        <button class="btn btn-primary" id="header-add-tx-btn" title="Add Transaction">
+          <span class="material-icons">add</span>
+          <span>Add</span>
+        </button>
+
+        <!-- Notifications Bell -->
+        <button class="btn btn-ghost btn-icon" id="header-notif-btn" title="Notifications" style="position: relative;">
+          <span class="material-icons">notifications</span>
+          <span class="badge-count" id="header-notif-count" style="display: none;">0</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button class="btn btn-ghost btn-icon" id="header-theme-btn" title="Toggle Theme">
+          <span class="material-icons" id="header-theme-icon">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Navigation Bar -->
+    <nav class="app-nav">
+      <div class="nav-tab active" data-view="analytics">
+        <span class="material-icons">insights</span>
+        <span>Analytics</span>
+      </div>
+      <div class="nav-tab" data-view="transactions">
+        <span class="material-icons">receipt_long</span>
+        <span>Transactions</span>
+      </div>
+      <div class="nav-tab" data-view="notifications">
+        <span class="material-icons">notifications_active</span>
+        <span>Notifications</span>
+        <span class="nav-badge" id="nav-notif-badge" style="display: none;">0</span>
+      </div>
+      <div class="nav-tab" data-view="plans">
+        <span class="material-icons">flag</span>
+        <span>Plans</span>
+      </div>
+      <div class="nav-tab" data-view="admin">
+        <span class="material-icons">settings</span>
+        <span>More / Admin</span>
+      </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="app-content">
+
+      <!-- ========================================== -->
+      <!-- VIEW: ANALYTICS (DASHBOARD)                -->
+      <!-- ========================================== -->
+      <section id="view-analytics" class="view-section active">
+        <!-- Date Period Filter Bar -->
+        <div class="period-filter-bar">
+          <button class="period-btn" data-period="today">Today</button>
+          <button class="period-btn" data-period="this_week">This Week</button>
+          <button class="period-btn active" data-period="this_month">This Month</button>
+          <button class="period-btn" data-period="last_month">Last Month</button>
+          <button class="period-btn" data-period="this_year">This Year</button>
+          <button class="period-btn" data-period="last_year">Last Year</button>
+          <button class="period-btn" data-period="custom">Custom</button>
+
+          <div class="custom-date-inputs" id="custom-date-controls">
+            <input type="date" id="custom-start-date" class="form-control" style="width: auto; padding: 2px 6px;">
+            <span>to</span>
+            <input type="date" id="custom-end-date" class="form-control" style="width: auto; padding: 2px 6px;">
+            <button class="btn btn-secondary" id="apply-custom-dates-btn" style="padding: 2px 8px;">Apply</button>
+          </div>
+        </div>
+
+        <!-- Primary KPI Cards Grid -->
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-label">Net Worth</div>
+            <div class="kpi-value" id="kpi-net-worth">₹0.00</div>
+            <div class="kpi-subtext" id="kpi-net-worth-sub">Assets: ₹0 | Liabilities: ₹0</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-label">Income (Period)</div>
+            <div class="kpi-value positive" id="kpi-income">₹0.00</div>
+            <div class="kpi-subtext">Sum of recorded income</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-label">Expenses (Period)</div>
+            <div class="kpi-value negative" id="kpi-expenses">₹0.00</div>
+            <div class="kpi-subtext">Sum of recorded expenses</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-label">Net Cash Flow</div>
+            <div class="kpi-value" id="kpi-cash-flow">₹0.00</div>
+            <div class="kpi-subtext">Income minus expenses</div>
+          </div>
+        </div>
+
+        <!-- Analytics Charts Row -->
+        <div class="analytics-row two-col">
+          <!-- Daily Spending Chart -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">bar_chart</span>
+                <span>Daily Spending</span>
+              </div>
+              <button class="btn btn-secondary" id="toggle-cumulative-btn" style="font-size: 11px; padding: 3px 8px;">
+                Toggle Cumulative
+              </button>
+            </div>
+            <div id="daily-spending-chart-container" class="chart-container"></div>
+          </div>
+
+          <!-- Category Breakdown Donut Chart -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">pie_chart</span>
+                <span>Category Breakdown</span>
+              </div>
+            </div>
+            <div id="category-donut-chart-container" class="chart-container"></div>
+            <div id="category-breakdown-list" class="category-breakdown-list"></div>
+          </div>
+        </div>
+
+        <!-- Spending Pace & Month-End Projection -->
+        <div class="card" id="spending-pace-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-icons">speed</span>
+              <span>Spending Pace & Projections</span>
+            </div>
+            <span class="badge badge-income" id="pace-month-label">This Month</span>
+          </div>
+          <div id="spending-pace-content"></div>
+        </div>
+
+        <!-- Accounts & Credit Cards Overview -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-icons">account_balance</span>
+              <span>Accounts & Liabilities</span>
+            </div>
+            <button class="btn btn-secondary" id="dash-manage-accounts-btn" style="font-size: 11px; padding: 3px 8px;">Manage</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="dashboard-accounts-table">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Type</th>
+                  <th>Balance / Outstanding</th>
+                  <th>Available Credit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-icons">history</span>
+              <span>Recent Transactions</span>
+            </div>
+            <button class="btn btn-secondary" id="dash-view-all-tx-btn" style="font-size: 11px; padding: 3px 8px;">View All</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="dashboard-recent-tx-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Account</th>
+                  <th>Category / Note</th>
+                  <th>Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW: TRANSACTIONS                         -->
+      <!-- ========================================== -->
+      <section id="view-transactions" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-icons">receipt_long</span>
+              <span>Transaction History</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary" id="export-tx-csv-btn">
+                <span class="material-icons">file_download</span>
+                <span>Export CSV</span>
+              </button>
+              <button class="btn btn-primary" id="tx-view-add-btn">
+                <span class="material-icons">add</span>
+                <span>Add Transaction</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Transaction Filters -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px;">
+            <input type="text" id="tx-search-input" class="form-control" placeholder="Search remark or amount...">
+            
+            <select id="tx-filter-type" class="form-control">
+              <option value="">All Types</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+              <option value="transfer">Transfer</option>
+              <option value="adjustment">Adjustment</option>
+              <option value="debt_lend">Debt: Lent</option>
+              <option value="debt_borrow">Debt: Borrowed</option>
+              <option value="debt_repayment">Debt: Repayment</option>
+            </select>
+
+            <select id="tx-filter-account" class="form-control">
+              <option value="">All Accounts</option>
+            </select>
+
+            <select id="tx-filter-category" class="form-control">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+
+          <!-- Transactions Full Table -->
+          <div class="table-responsive">
+            <table class="data-table" id="full-transactions-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Account(s)</th>
+                  <th>Category</th>
+                  <th>Remark</th>
+                  <th>Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="full-transactions-tbody"></tbody>
+            </table>
+          </div>
+          <div id="tx-empty-state" class="empty-state" style="display: none;">
+            <span class="material-icons">receipt_long</span>
+            <h3>No Transactions Found</h3>
+            <p>No transactions match your filter criteria. Record your first transaction using the "+" button.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW: NOTIFICATIONS INBOX                  -->
+      <!-- ========================================== -->
+      <section id="view-notifications" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="material-icons">notifications</span>
+              <span>Inbox & Recommendations</span>
+            </div>
+            <div class="segmented-tabs" style="margin-bottom: 0;">
+              <button class="seg-tab active" data-notif-filter="active">Active</button>
+              <button class="seg-tab" data-notif-filter="history">History</button>
+            </div>
+          </div>
+
+          <p class="form-help" style="margin-bottom: 12px;">
+            Notifications include recurring transaction reminders, budget warnings, debt installments, and backup reminders.
+            Resolving or dismissing a notification never modifies your financial records.
+          </p>
+
+          <div id="notifications-list-container"></div>
+
+          <div id="notif-empty-state" class="empty-state" style="display: none;">
+            <span class="material-icons">done_all</span>
+            <h3>Inbox Zero</h3>
+            <p>You have no pending reminders or alerts.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW: PLANS & GOALS                        -->
+      <!-- ========================================== -->
+      <section id="view-plans" class="view-section">
+        <!-- Plans Sub-navigation -->
+        <div class="sub-nav">
+          <button class="sub-tab active" data-plans-sub="saving_plans">Saving Plans</button>
+          <button class="sub-tab" data-plans-sub="savings_goals">Savings Goals</button>
+          <button class="sub-tab" data-plans-sub="spending_limits">Spending Limits</button>
+          <button class="sub-tab" data-plans-sub="recurring_rules">Recurring Rules</button>
+          <button class="sub-tab" data-plans-sub="debts">Debts & Loans</button>
+        </div>
+
+        <!-- 1. Saving Plans Subtab -->
+        <div id="plans-sub-saving_plans" class="plans-subview" style="margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">savings</span>
+                <span>Monthly Saving Plans</span>
+              </div>
+              <button class="btn btn-primary" id="add-saving-plan-btn">
+                <span class="material-icons">add</span>
+                <span>New Saving Plan</span>
+              </button>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Saving plans define monthly allocation targets (e.g. fees, reserves). Actual progress is derived strictly from transfers explicitly tagged with the plan.
+            </p>
+            <div id="saving-plans-list"></div>
+          </div>
+        </div>
+
+        <!-- 2. Savings Goals Subtab -->
+        <div id="plans-sub-savings_goals" class="plans-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">emoji_events</span>
+                <span>Savings Accumulation Goals</span>
+              </div>
+              <button class="btn btn-primary" id="add-savings-goal-btn">
+                <span class="material-icons">add</span>
+                <span>New Goal</span>
+              </button>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Savings goals track accumulation toward specific targets (e.g. laptop, emergency fund). Progress is calculated from tagged transfers across all time.
+            </p>
+            <div id="savings-goals-list"></div>
+          </div>
+        </div>
+
+        <!-- 3. Spending Limits Subtab -->
+        <div id="plans-sub-spending_limits" class="plans-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">account_balance_wallet</span>
+                <span>Category Spending Limits (Budgets)</span>
+              </div>
+              <button class="btn btn-primary" id="add-spending-limit-btn">
+                <span class="material-icons">add</span>
+                <span>Set Category Limit</span>
+              </button>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Limits preserve historical meaning across months. When a limit is changed, prior month reports continue using the limit that was active at that time.
+            </p>
+            <div id="spending-limits-list"></div>
+          </div>
+        </div>
+
+        <!-- 4. Recurring Rules Subtab -->
+        <div id="plans-sub-recurring_rules" class="plans-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">update</span>
+                <span>Recurring Transaction Rules</span>
+              </div>
+              <button class="btn btn-primary" id="add-recurring-rule-btn">
+                <span class="material-icons">add</span>
+                <span>New Recurring Rule</span>
+              </button>
+            </div>
+            <div class="alert-box alert-info">
+              <span class="material-icons">info</span>
+              <div>
+                <strong>Zero Automatic Mutation:</strong> Recurring rules represent expected events (e.g. stipend, rent). They will NEVER automatically insert transactions. When due, an actionable notification appears for your explicit confirmation.
+              </div>
+            </div>
+            <div id="recurring-rules-list"></div>
+          </div>
+        </div>
+
+        <!-- 5. Debts & Loans Subtab -->
+        <div id="plans-sub-debts" class="plans-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">handshake</span>
+                <span>Debts & Loans (Receivables & Payables)</span>
+              </div>
+              <button class="btn btn-primary" id="add-debt-btn">
+                <span class="material-icons">add</span>
+                <span>Add Debt Record</span>
+              </button>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Lending money creates an asset receivable (not an expense). Borrowing money creates a liability payable (not income). Repayments reduce outstanding balances without distorting income/expenses.
+            </p>
+            <div id="debts-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW: MORE / ADMIN                         -->
+      <!-- ========================================== -->
+      <section id="view-admin" class="view-section">
+        <!-- Admin Sub-navigation -->
+        <div class="sub-nav">
+          <button class="sub-tab active" data-admin-sub="accounts">Accounts</button>
+          <button class="sub-tab" data-admin-sub="categories">Categories</button>
+          <button class="sub-tab" data-admin-sub="csv">CSV Import/Export</button>
+          <button class="sub-tab" data-admin-sub="backup">Backup & Restore</button>
+          <button class="sub-tab" data-admin-sub="storage">Storage</button>
+          <button class="sub-tab" data-admin-sub="verification">DB Verification</button>
+          <button class="sub-tab" data-admin-sub="settings">Settings</button>
+        </div>
+
+        <!-- 1. Accounts Subtab -->
+        <div id="admin-sub-accounts" class="admin-subview" style="margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">account_balance</span>
+                <span>Manage Accounts</span>
+              </div>
+              <button class="btn btn-primary" id="admin-add-account-btn">
+                <span class="material-icons">add</span>
+                <span>New Account</span>
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="admin-accounts-table">
+                <thead>
+                  <tr>
+                    <th>Account Name</th>
+                    <th>Type</th>
+                    <th>Calculated Balance / Debt</th>
+                    <th>Credit Limit</th>
+                    <th>Active</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Categories Subtab -->
+        <div id="admin-sub-categories" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">category</span>
+                <span>Manage Categories</span>
+              </div>
+              <button class="btn btn-primary" id="admin-add-category-btn">
+                <span class="material-icons">add</span>
+                <span>New Category</span>
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="admin-categories-table">
+                <thead>
+                  <tr>
+                    <th>Category Name</th>
+                    <th>Type</th>
+                    <th>Parent Category</th>
+                    <th>Active</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. CSV Import/Export Subtab -->
+        <div id="admin-sub-csv" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">
+              <span class="material-icons">file_download</span>
+              <span>CSV Export</span>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Export all stored transactions into a standard portable CSV spreadsheet.
+            </p>
+            <button class="btn btn-secondary" id="admin-csv-export-btn">
+              <span class="material-icons">file_download</span>
+              <span>Download Transactions CSV</span>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">
+              <span class="material-icons">file_upload</span>
+              <span>CSV Import (Administrative Bulk Entry)</span>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Safe add-only import. Existing transaction IDs will be SKIPPED to prevent duplicates. A preview will appear before any transactions are committed.
+            </p>
+            <div class="form-group">
+              <input type="file" id="csv-file-input" accept=".csv" class="form-control">
+            </div>
+            <button class="btn btn-primary" id="csv-parse-btn">
+              <span class="material-icons">visibility</span>
+              <span>Inspect & Preview CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Backup & Restore Subtab -->
+        <div id="admin-sub-backup" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">
+              <span class="material-icons">cloud_download</span>
+              <span>Full Database Backup</span>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Downloads a complete JSON export of all 9 database stores (accounts, categories, transactions, debts, recurring rules, saving plans, goals, limits, notifications) and settings. Keep this file safely on your personal drive.
+            </p>
+            <button class="btn btn-primary" id="backup-download-btn">
+              <span class="material-icons">save_alt</span>
+              <span>Download Full Backup (JSON)</span>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px; color: var(--danger-text);">
+              <span class="material-icons">restore</span>
+              <span>Full Database Restore (Disaster Recovery)</span>
+            </div>
+            <div class="alert-box alert-danger">
+              <span class="material-icons">warning</span>
+              <div>
+                <strong>Destructive Operation:</strong> Restoring a full database backup will replace all current local data with the contents of the backup file. Always verify the file before confirming.
+              </div>
+            </div>
+            <div class="form-group">
+              <input type="file" id="restore-file-input" accept=".json" class="form-control">
+            </div>
+            <button class="btn btn-danger" id="restore-inspect-btn">
+              <span class="material-icons">restore_page</span>
+              <span>Validate & Review Restore File</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Storage Monitor Subtab -->
+        <div id="admin-sub-storage" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 12px;">
+              <span class="material-icons">storage</span>
+              <span>Browser Storage Quota & Capacity</span>
+            </div>
+            
+            <div class="kpi-grid">
+              <div class="card kpi-card">
+                <div class="kpi-label">Storage Used</div>
+                <div class="kpi-value" id="storage-used-val">0 MB</div>
+                <div class="kpi-subtext" id="storage-quota-sub">of ~0 MB Quota</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">Storage Usage</div>
+                <div class="kpi-value" id="storage-pct-val">0%</div>
+                <div class="kpi-subtext">Warning at 80% | Critical at 90%</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">Transactions Stored</div>
+                <div class="kpi-value" id="storage-tx-count-val">0</div>
+                <div class="kpi-subtext">Total records in history</div>
+              </div>
+              <div class="card kpi-card">
+                <div class="kpi-label">Persistence Status</div>
+                <div class="kpi-value" id="storage-persist-val" style="font-size: 16px;">Standard</div>
+                <div class="kpi-subtext">Browser eviction protection</div>
+              </div>
+            </div>
+
+            <!-- Progress Meter -->
+            <div class="progress-bar-bg" style="height: 12px;">
+              <div id="storage-meter-fill" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+
+            <div style="margin-top: 16px;" id="storage-runway-container">
+              <div class="alert-box alert-info">
+                <span class="material-icons">trending_up</span>
+                <div id="storage-runway-text">Calculating historical growth runway...</div>
+              </div>
+            </div>
+
+            <button class="btn btn-secondary" id="request-persist-btn" style="margin-top: 10px;">
+              <span class="material-icons">verified_user</span>
+              <span>Request Persistent Storage</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 6. Database Verification Subtab -->
+        <div id="admin-sub-verification" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span class="material-icons">health_and_safety</span>
+                <span>Database Referential Integrity Verification</span>
+              </div>
+              <button class="btn btn-primary" id="run-verification-btn">
+                <span class="material-icons">play_arrow</span>
+                <span>Run Integrity Audit</span>
+              </button>
+            </div>
+            <p class="form-help" style="margin-bottom: 12px;">
+              Scans all transactions, accounts, categories, and debts for broken foreign keys, orphaned references, anomalous amounts, duplicate IDs, and calculation inconsistencies. Repairs require explicit confirmation.
+            </p>
+            <div id="verification-results-container"></div>
+          </div>
+        </div>
+
+        <!-- 7. Settings Subtab -->
+        <div id="admin-sub-settings" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 16px;">
+              <span class="material-icons">tune</span>
+              <span>Application Preferences (localStorage)</span>
+            </div>
+
+            <form id="settings-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Application Name</label>
+                  <input type="text" id="setting-app-name" class="form-control" required>
+                  <div class="form-help">Updates everywhere across the application</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Application Icon / Symbol</label>
+                  <input type="text" id="setting-app-icon" class="form-control" required>
+                  <div class="form-help">Display character or symbol (e.g. ₹, $, €)</div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Currency Code & Symbol</label>
+                  <input type="text" id="setting-currency-symbol" class="form-control" placeholder="₹" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Date Format Preference</label>
+                  <select id="setting-date-format" class="form-control">
+                    <option value="YYYY-MM-DD">YYYY-MM-DD (ISO standard)</option>
+                    <option value="DD/MM/YYYY">DD/MM/YYYY (Indian/UK standard)</option>
+                    <option value="MM/DD/YYYY">MM/DD/YYYY (US standard)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Storage Warning Threshold (%)</label>
+                  <input type="number" id="setting-storage-warning" class="form-control" min="50" max="95">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Backup Reminder Interval (Days)</label>
+                  <input type="number" id="setting-backup-days" class="form-control" min="7" max="180">
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="margin-top: 8px;">
+                <span class="material-icons">save</span>
+                <span>Save Preferences</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Persistent Floating Action Button (+) -->
+    <button class="fab" id="global-fab-btn" title="Add Financial Event (+)">
+      <span class="material-icons">add</span>
+    </button>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT TRANSACTION              -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-transaction">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="tx-modal-title">Add Transaction</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- 4 Top-Level Tabs: Income, Expense, Transfer, Debt -->
+        <div class="segmented-tabs" id="tx-type-tabs">
+          <button type="button" class="seg-tab active" data-tx-type="expense">Expense</button>
+          <button type="button" class="seg-tab" data-tx-type="income">Income</button>
+          <button type="button" class="seg-tab" data-tx-type="transfer">Transfer</button>
+          <button type="button" class="seg-tab" data-tx-type="debt">Debt</button>
+        </div>
+
+        <form id="tx-form">
+          <input type="hidden" id="tx-edit-id">
+
+          <!-- Common Fields -->
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Date</label>
+              <input type="date" id="tx-date" class="form-control" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Amount</label>
+              <input type="number" id="tx-amount" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+            </div>
+          </div>
+
+          <!-- Fields for Income & Expense -->
+          <div id="tx-group-standard">
+            <div class="form-group">
+              <label class="form-label" id="tx-account-label">Account</label>
+              <select id="tx-account" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select id="tx-category" class="form-control"></select>
+            </div>
+          </div>
+
+          <!-- Fields for Transfer -->
+          <div id="tx-group-transfer" style="display: none;">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">From Account (Source)</label>
+                <select id="tx-from-account" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">To Account (Destination)</label>
+                <select id="tx-to-account" class="form-control"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Tag Saving Plan (Optional)</label>
+                <select id="tx-saving-plan" class="form-control">
+                  <option value="">-- None --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tag Savings Goal (Optional)</label>
+                <select id="tx-savings-goal" class="form-control">
+                  <option value="">-- None --</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-help">Transfers do not count as income or expenses. If tagged, money contributes to the selected plan or goal.</div>
+          </div>
+
+          <!-- Fields for Debt -->
+          <div id="tx-group-debt" style="display: none;">
+            <div class="form-group">
+              <label class="form-label">Debt Action</label>
+              <div class="segmented-tabs" id="debt-action-tabs" style="margin-bottom: 8px;">
+                <button type="button" class="seg-tab active" data-debt-action="lend_new">I Lent Money</button>
+                <button type="button" class="seg-tab" data-debt-action="borrow_new">I Borrowed Money</button>
+                <button type="button" class="seg-tab" data-debt-action="repay">Record Repayment</button>
+              </div>
+            </div>
+
+            <!-- New Debt Creation fields -->
+            <div id="debt-fields-new">
+              <div class="form-group">
+                <label class="form-label">Person Name</label>
+                <input type="text" id="debt-person-input" class="form-control" placeholder="Name of friend, colleague, etc.">
+              </div>
+              <div class="form-group">
+                <label class="form-label" id="debt-account-label">Account</label>
+                <select id="debt-account" class="form-control"></select>
+              </div>
+            </div>
+
+            <!-- Repayment against existing debt fields -->
+            <div id="debt-fields-repay" style="display: none;">
+              <div class="form-group">
+                <label class="form-label">Select Existing Debt</label>
+                <select id="debt-existing-select" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" id="debt-repay-account-label">Settlement Account</label>
+                <select id="debt-repay-account" class="form-control"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Remark / Note</label>
+            <input type="text" id="tx-remark" class="form-control" placeholder="Optional description...">
+          </div>
+
+          <!-- Preview & Consequence Box -->
+          <div id="tx-consequence-box" class="alert-box alert-warning" style="display: none;"></div>
+
+          <div class="tx-preview-card">
+            <div class="tx-preview-row">
+              <span style="color: var(--text-muted);">Impact Preview:</span>
+              <strong id="tx-preview-summary">Expense of ₹0.00</strong>
+            </div>
+            <div class="tx-preview-row" id="tx-preview-effect">
+              <span>Account balance will decrease</span>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="save-tx-btn">
+              <span class="material-icons">check</span>
+              <span>Confirm & Save</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT ACCOUNT                  -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-account">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="account-modal-title">New Account</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="account-form">
+          <input type="hidden" id="account-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Account Name</label>
+            <input type="text" id="acc-name" class="form-control" placeholder="e.g. SBI Bank, Cash Wallet, SBI Elite" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Account Type</label>
+            <select id="acc-type" class="form-control" required>
+              <option value="bank">Bank Account (Asset)</option>
+              <option value="cash">Cash (Asset)</option>
+              <option value="credit_card">Credit Card (Liability)</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="acc-credit-limit-group" style="display: none;">
+            <label class="form-label">Credit Limit</label>
+            <input type="number" id="acc-credit-limit" class="form-control" placeholder="0.00">
+            <div class="form-help">Available credit will be computed as Credit Limit minus Outstanding Liability.</div>
+          </div>
+
+          <div class="form-group" id="acc-opening-balance-group">
+            <label class="form-label">Opening Balance (Optional)</label>
+            <input type="number" id="acc-opening-balance" class="form-control" placeholder="0.00">
+            <div class="form-help">Opening balance is automatically represented by an initial adjustment transaction.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Remark</label>
+            <input type="text" id="acc-remark" class="form-control" placeholder="Optional notes...">
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT CATEGORY                 -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-category">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="category-modal-title">New Category</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="category-form">
+          <input type="hidden" id="cat-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Category Name</label>
+            <input type="text" id="cat-name" class="form-control" placeholder="e.g. Outside Food, Subscriptions" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Type</label>
+            <select id="cat-type" class="form-control" required>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Parent Category (Optional)</label>
+            <select id="cat-parent" class="form-control">
+              <option value="">-- None (Top Level) --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Remark</label>
+            <input type="text" id="cat-remark" class="form-control" placeholder="Optional description...">
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Category</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: RECURRING RULE                      -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-recurring">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="rec-modal-title">New Recurring Rule</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="recurring-form">
+          <input type="hidden" id="rec-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Rule Name</label>
+            <input type="text" id="rec-name" class="form-control" placeholder="e.g. Monthly stipend, Hostel rent" required>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Type</label>
+              <select id="rec-type" class="form-control" required>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Amount</label>
+              <input type="number" id="rec-amount" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Account</label>
+              <select id="rec-account" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select id="rec-category" class="form-control" required></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Frequency</label>
+              <select id="rec-frequency" class="form-control" required>
+                <option value="monthly">Monthly</option>
+                <option value="weekly">Weekly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Start Date / First Due</label>
+              <input type="date" id="rec-start-date" class="form-control" required>
+            </div>
+          </div>
+
+          <div class="form-help" style="margin-bottom: 12px;">
+            This rule creates reminders only. Transactions will NEVER be created automatically.
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Rule</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SAVING PLAN                         -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-saving-plan">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="sp-modal-title">New Saving Plan</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="saving-plan-form">
+          <input type="hidden" id="sp-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Plan Name</label>
+            <input type="text" id="sp-name" class="form-control" placeholder="e.g. Institute Fee, Emergency Reserve" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Monthly Target Amount</label>
+            <input type="number" id="sp-monthly-target" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Start Date</label>
+            <input type="date" id="sp-start-date" class="form-control" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Remark</label>
+            <input type="text" id="sp-remark" class="form-control" placeholder="Optional notes...">
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Plan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SAVINGS GOAL                        -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-savings-goal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="goal-modal-title">New Savings Goal</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="savings-goal-form">
+          <input type="hidden" id="goal-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Goal Name</label>
+            <input type="text" id="goal-name" class="form-control" placeholder="e.g. New Laptop, Vacation" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Target Accumulation Amount</label>
+            <input type="number" id="goal-target-amount" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Target Date (Optional)</label>
+            <input type="date" id="goal-target-date" class="form-control">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Remark</label>
+            <input type="text" id="goal-remark" class="form-control" placeholder="Optional notes...">
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Goal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SPENDING LIMIT                      -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-spending-limit">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="limit-modal-title">Set Spending Limit (Budget)</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="spending-limit-form">
+          <input type="hidden" id="limit-edit-id">
+
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select id="limit-category" class="form-control" required></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Monthly Limit Amount</label>
+            <input type="number" id="limit-amount" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Effective From Date</label>
+            <input type="date" id="limit-start-date" class="form-control" required>
+            <div class="form-help">Historical analytics will preserve previous limits from earlier months.</div>
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Limit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SETTLE DEBT MANUALLY                -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-debt-settle">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Settle Debt with Outstanding Balance</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="debt-settle-form">
+          <input type="hidden" id="settle-debt-id">
+
+          <div class="alert-box alert-warning">
+            <span class="material-icons">info</span>
+            <div>
+              An outstanding balance remains on this debt. Never silently erase balances. Provide an explainable settlement reason.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Settlement Reason</label>
+            <select id="settle-reason" class="form-control" required>
+              <option value="forgiven">Debt Forgiven / Waived</option>
+              <option value="written_off">Written Off as Loss</option>
+              <option value="other">Other Settlement</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Settlement Note</label>
+            <textarea id="settle-note" class="form-control" rows="2" placeholder="Explain rationale for historical records..." required></textarea>
+          </div>
+
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+            <button type="submit" class="btn btn-danger">Confirm Settlement</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CSV IMPORT PREVIEW                  -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-csv-preview">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div class="modal-title">CSV Import Preview & Validation</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="kpi-grid" style="margin-bottom: 12px;">
+          <div class="card kpi-card">
+            <div class="kpi-label">Total Rows</div>
+            <div class="kpi-value" id="csv-stat-total">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Valid to Add</div>
+            <div class="kpi-value positive" id="csv-stat-valid">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Duplicates (Skipped)</div>
+            <div class="kpi-value warning" id="csv-stat-dup">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Invalid (Rejected)</div>
+            <div class="kpi-value negative" id="csv-stat-invalid">0</div>
+          </div>
+        </div>
+
+        <div id="csv-preview-details"></div>
+
+        <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+          <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirm-csv-import-btn">
+            <span class="material-icons">check</span>
+            <span id="confirm-csv-import-label">Import Valid Rows</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: FULL RESTORE SAFETY CONFIRMATION    -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-restore-confirm">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" style="color: var(--danger-text);">Confirm Destructive Database Restore</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-box alert-danger">
+          <span class="material-icons">dangerous</span>
+          <div>
+            <strong>Warning:</strong> Restoring this backup will permanently overwrite your existing local database. This cannot be undone unless you already have a backup.
+          </div>
+        </div>
+
+        <div id="restore-summary-content" style="font-size: 13px; margin-bottom: 14px;"></div>
+
+        <div class="form-group">
+          <label class="form-label">Type <strong>RESTORE</strong> to confirm:</label>
+          <input type="text" id="restore-confirm-input" class="form-control" placeholder="Type RESTORE">
+        </div>
+
+        <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+          <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="execute-restore-btn" disabled>
+            Execute Restore
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ACTION CONSEQUENCE / DELETE CONFIRM -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-consequence-confirm">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="consequence-modal-title">Confirm Action</div>
+        <button class="btn btn-ghost btn-icon close-modal-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="consequence-modal-prompt" style="margin-bottom: 10px; font-weight: 500;"></p>
+        <div id="consequence-list" class="alert-box alert-warning" style="display: none; flex-direction: column;"></div>
+
+        <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+          <button type="button" class="btn btn-secondary close-modal-btn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="consequence-confirm-btn">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: FIRST-TIME SETUP WIZARD             -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-setup-wizard">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div class="modal-title">Welcome to Cashbook — First-Time Setup</div>
+      </div>
+      <div class="modal-body">
+        <div class="wizard-dots">
+          <div class="wizard-dot active" id="dot-step-1"></div>
+          <div class="wizard-dot" id="dot-step-2"></div>
+          <div class="wizard-dot" id="dot-step-3"></div>
+        </div>
+
+        <!-- Step 1: Preferences & Currency -->
+        <div class="wizard-step active" id="wizard-step-1">
+          <h3 style="margin-bottom: 8px;">1. Choose Your Preferences</h3>
+          <p class="form-help" style="margin-bottom: 16px;">
+            Cashbook runs 100% offline in your browser. All data remains exclusively in your IndexedDB.
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Currency Symbol</label>
+              <select id="wizard-currency-select" class="form-control">
+                <option value="₹">₹ (INR - Indian Rupee)</option>
+                <option value="$">$ (USD - US Dollar)</option>
+                <option value="€">€ (EUR - Euro)</option>
+                <option value="£">£ (GBP - British Pound)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Date Format</label>
+              <select id="wizard-date-select" class="form-control">
+                <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
+                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-primary" id="wizard-next-1">Next: Accounts &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Starter Accounts with Opening Balances -->
+        <div class="wizard-step" id="wizard-step-2">
+          <h3 style="margin-bottom: 8px;">2. Setup Your Initial Accounts</h3>
+          <p class="form-help" style="margin-bottom: 14px;">
+            Enter opening balances for your primary accounts if you'd like. Opening balances are recorded as transparent adjustment transactions.
+          </p>
+          <div class="form-group">
+            <label class="form-label">Primary Bank Account (e.g. SBI)</label>
+            <div class="form-row">
+              <input type="text" id="wizard-bank-name" class="form-control" value="SBI Bank">
+              <input type="number" id="wizard-bank-bal" class="form-control" placeholder="Opening balance (e.g. 10000)">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cash in Hand</label>
+            <div class="form-row">
+              <input type="text" id="wizard-cash-name" class="form-control" value="Cash in Hand">
+              <input type="number" id="wizard-cash-bal" class="form-control" placeholder="Opening balance (e.g. 2000)">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Credit Card (Optional)</label>
+            <div class="form-row">
+              <input type="text" id="wizard-card-name" class="form-control" value="SBI Elite">
+              <input type="number" id="wizard-card-limit" class="form-control" placeholder="Credit limit (e.g. 100000)">
+            </div>
+          </div>
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary" id="wizard-prev-2">&larr; Back</button>
+            <button type="button" class="btn btn-primary" id="wizard-next-2">Next: Categories &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Starter Categories -->
+        <div class="wizard-step" id="wizard-step-3">
+          <h3 style="margin-bottom: 8px;">3. Starter Categories</h3>
+          <p class="form-help" style="margin-bottom: 14px;">
+            We can initialize Cashbook with standard personal finance categories (Food, Travel, Bills, Rent, Stipend, etc.). You can edit or add more anytime.
+          </p>
+          <div class="alert-box alert-success">
+            <span class="material-icons">check_circle</span>
+            <div>18 starter categories (13 Expense, 5 Income) will be configured.</div>
+          </div>
+          <div class="modal-footer" style="padding: 12px 0 0 0; background: none;">
+            <button type="button" class="btn btn-secondary" id="wizard-prev-3">&larr; Back</button>
+            <button type="button" class="btn btn-primary" id="wizard-finish-btn">Complete Setup & Launch</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Scripts in Dependency Order -->
+  <script src="js/config.js"></script>
+  <script src="js/database.js"></script>
+  <script src="js/calculations.js"></script>
+  <script src="js/accounts.js"></script>
+  <script src="js/categories.js"></script>
+  <script src="js/transactions.js"></script>
+  <script src="js/recurring.js"></script>
+  <script src="js/debts.js"></script>
+  <script src="js/plans.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/csv.js"></script>
+  <script src="js/backup.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/verification.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
