@@ -1,160 +1,562 @@
 # Cashbook — Personal Finance Web Application
 
-A complete, private, 100% offline personal finance management web application built strictly with **HTML5, CSS3, Vanilla JavaScript, and IndexedDB**. Designed to deploy directly as a static website on GitHub Pages or run locally without any backend server, cloud service, build step, or external database.
+**Cashbook** is a private, offline-first personal finance web application built entirely with **HTML5, CSS3, Vanilla JavaScript, and IndexedDB**.
+
+The project focuses on building a reliable financial data system without relying on a backend, cloud database, framework, or external service. It combines transaction management with double-entry accounting, derived financial analytics, recurring financial expectations, debt tracking, savings planning, persistent notifications, data validation, backup/recovery, and automated testing.
+
+The application can run directly in a modern browser, locally through a lightweight HTTP server, or as a static website on GitHub Pages.
+
+> **Core design principle:** The application can recommend, remind, warn, and forecast — but it must never create or modify financial data without explicit user approval.
 
 ---
 
-## The Fundamental Rule
+## Technical Highlights
 
-> **"The app can recommend, remind, warn, and forecast — but it must never create or modify financial data without explicit user approval."**
-
-Every financial transaction, balance adjustment, debt repayment, and savings allocation requires explicit user review and confirmation. Recurring rules, spending limit warnings, and savings suggestions generate actionable notifications, never automated mutations.
-
----
-
-## Key Features
-
-### 1. Authoritative IndexedDB Database
-- IndexedDB is the authoritative single source of truth.
-- `localStorage` is used strictly for lightweight preferences (app name, icon, currency symbol, date format, storage thresholds).
-- Derived information (account balances, credit-card outstanding, net worth, cash flow, debt outstanding, savings progress, budget usage) is calculated on-the-fly from stored transaction records.
-- Schema versioning and migration framework from day one across **9 dedicated object stores**:
-  1. `accounts`
-  2. `categories`
-  3. `transactions`
-  4. `recurringRules`
-  5. `debts`
-  6. `savingPlans`
-  7. `savingsGoals`
-  8. `spendingLimits`
-  9. `notifications`
-
-### 2. Double-Entry Accounting Engine
-- **Income**: Increases asset account balance, increases Net Worth, increases Cash Flow.
-- **Expense**: Decreases asset account balance (or increases credit card liability), decreases Net Worth, decreases Cash Flow.
-- **Transfers**: Decreases source account and increases destination account by the exact same amount. **Does NOT count as income or expense; zero change to Net Worth.**
-- **Credit Cards**:
-  - Purchases are recorded as expenses against the credit card account (increasing liability).
-  - Paying credit card bills from a bank account is a **transfer** from the bank to the credit card. It settles the liability and **never creates another expense**.
-  - Outstanding liability is presented as a positive amount.
-  - Available credit (`creditLimit - outstanding`) is **never** described as available money.
-- **Debts (Lending & Borrowing)**:
-  - **Lending money** creates an asset receivable; it is **not an expense**.
-  - **Repayment received** reduces receivable asset and increases cash/bank; it is **not income**.
-  - **Borrowing money** creates a liability payable; it is **not income**.
-  - **Repayment made** reduces liability payable and decreases cash/bank; it is **not an expense**.
-- **Net Worth**:
-  $$\text{Net Worth} = (\text{Bank} + \text{Cash} + \text{Lent Receivables}) - (\text{Credit Card Liability} + \text{Borrowed Payables})$$
-
-### 3. Analytics & Projections
-- Period filtering: Today, This Week, This Month, Last Month, This Year, Last Year, Custom Range.
-- Pure Vanilla SVG daily spending bar chart with a cumulative spending line toggle.
-- Category breakdown interactive SVG donut chart.
-- Spending pace and transparent linear month-end projections:
-  $$\text{Expected Pace} = \frac{\text{Budget Limit}}{\text{Days in Month}} \times \text{Current Day}$$
-  $$\text{Projected Spend} = \text{Average Daily Spend} \times \text{Days in Month}$$
-  *Clearly annotated as estimates, not guaranteed outcomes.*
-
-### 4. Saving Plans vs. Savings Goals
-- **Saving Plans**: Monthly recurring allocation targets (e.g. Institute Fee ₹3,500/month). Progress is derived strictly from explicitly tagged transfers in that month.
-- **Savings Goals**: Accumulation objectives (e.g. New Laptop ₹80,000 by target date). Progress is derived from tagged transfers across all time.
-
-### 5. Persistent Notifications & Deduplication
-- Inbox supporting `REMINDER`, `ALERT`, `SUGGESTION`, and `INFO`.
-- Deduplication keys prevent repeated identical alerts for recurring rules, credit card dues, and budgets.
-- Context-aware workflows:
-  - **Record Transaction**: Pre-fills the transaction entry form for explicit review and confirmation.
-  - **Not Received**: Leaves the recurring rule intact and marks the expectation as delayed.
-  - **Snooze**: Postpones notification for 1, 3, or 7 days without altering financial data.
-  - **Dismiss / Resolve**: Updates notification state without touching financial records.
-
-### 6. CSV Import / Export & Full Backup
-- **CSV Export**: Clean, portable comma-separated transactions.
-- **CSV Import**: Validates headers, types, and references. Automatically **SKIPS** duplicate IDs (safe add-only behavior). Interactive preview modal shows Valid, Skipped, and Invalid counts before confirmation.
-- **Full Database Backup**: Downloads complete JSON dump of all 9 stores and preferences.
-- **Disaster Recovery Restore**: Schema validation, pre-flight record counts, and destructive overwrite confirmation requiring the user to explicitly type `RESTORE`.
-
-### 7. Storage Management & Verification
-- Browser Storage Quota estimation (`navigator.storage.estimate`).
-- Threshold alerts at 80% (Warning) and 90% (Critical).
-- Historical capacity runway forecasting (30–90 day linear growth rate).
-- **Database Verification Tool**: Scans for broken foreign keys, orphan records, duplicate IDs, and invalid amounts with explicit user-confirmed repairs.
+* **Frontend:** HTML5, CSS3, Vanilla JavaScript
+* **Database:** IndexedDB
+* **Client-side preferences:** localStorage
+* **Visualization:** Pure Vanilla SVG
+* **Data exchange:** CSV and JSON
+* **Testing:** Node.js-based automated test suites
+* **Deployment:** Static hosting / GitHub Pages
+* **Architecture:** Modular JavaScript components
+* **Backend:** None
+* **External database:** None
+* **External analytics/tracking:** None
 
 ---
 
-## File Structure
+## Engineering Objectives
 
+Cashbook was designed around several engineering goals:
+
+1. Maintain a **single authoritative financial data source**.
+2. Keep accounting calculations **derived from transaction records rather than duplicated state**.
+3. Prevent accidental financial mutations through **explicit confirmation workflows**.
+4. Model financial concepts such as credit cards, debts, savings, and transfers according to their accounting semantics.
+5. Provide useful analytics without introducing external charting or backend dependencies.
+6. Make importing, exporting, backing up, restoring, and verifying data explicit and auditable.
+7. Keep the application completely private by keeping financial data inside the browser.
+
+---
+
+## Architecture
+
+IndexedDB is the authoritative source of financial data.
+
+`localStorage` is intentionally limited to lightweight application preferences such as the application name, icon, currency symbol, date format, and storage thresholds.
+
+The database is versioned from the beginning and uses **9 dedicated object stores**:
+
+```text
+accounts
+categories
+transactions
+recurringRules
+debts
+savingPlans
+savingsGoals
+spendingLimits
+notifications
 ```
+
+Derived information such as account balances, credit-card outstanding amounts, net worth, cash flow, debt outstanding, savings progress, and budget usage is calculated from the stored transaction records rather than maintained as independently mutable totals.
+
+This reduces the risk of inconsistent financial state.
+
+---
+
+## Double-Entry Accounting Engine
+
+The accounting engine distinguishes between transactions that affect income/expenses and those that merely move or settle existing assets and liabilities.
+
+### Income
+
+Income:
+
+* increases the asset account balance,
+* increases Net Worth,
+* increases Cash Flow.
+
+### Expense
+
+An expense:
+
+* decreases an asset account balance, or
+* increases credit-card liability,
+* decreases Net Worth,
+* decreases Cash Flow.
+
+### Transfers
+
+Transfers move an amount between accounts:
+
+```text
+Source Account  →  Destination Account
+```
+
+The source decreases and the destination increases by exactly the same amount.
+
+Transfers therefore:
+
+* do not count as income,
+* do not count as expenses,
+* produce zero change in Net Worth.
+
+### Credit Cards
+
+Credit-card purchases are recorded as expenses against the credit-card account and increase its liability.
+
+Paying the credit-card bill from a bank account is modeled as a transfer:
+
+```text
+Bank Account → Credit Card
+```
+
+This settles the liability without creating a second expense.
+
+The application presents outstanding credit-card liability as a positive amount and never describes unused credit as available money.
+
+---
+
+## Debt & Loan Modeling
+
+Cashbook distinguishes lending and borrowing from ordinary income and expenses.
+
+### Lending
+
+Lending money creates an asset receivable.
+
+It is **not treated as an expense**.
+
+When repayment is received:
+
+```text
+Receivable ↓
+Cash/Bank   ↑
+```
+
+The repayment is **not treated as income**.
+
+### Borrowing
+
+Borrowing money creates a liability payable.
+
+It is **not treated as income**.
+
+When repayment is made:
+
+```text
+Liability ↓
+Cash/Bank  ↓
+```
+
+The repayment is **not treated as an expense**.
+
+Net Worth is calculated as:
+
+```text
+Net Worth =
+(Bank + Cash + Lent Receivables)
+-
+(Credit Card Liability + Borrowed Payables)
+```
+
+---
+
+## Analytics & Financial Projections
+
+The application provides period-based financial analysis for:
+
+* Today
+* This Week
+* This Month
+* Last Month
+* This Year
+* Last Year
+* Custom Range
+
+Visualizations are implemented using **pure Vanilla SVG**, avoiding an external charting dependency.
+
+The analytics layer includes:
+
+* daily spending bar charts,
+* cumulative spending line visualization,
+* interactive category donut charts,
+* spending pace analysis,
+* month-end spending projections.
+
+The projection model uses:
+
+```text
+Expected Pace =
+(Budget Limit / Days in Month) × Current Day
+```
+
+and:
+
+```text
+Projected Spend =
+Average Daily Spend × Days in Month
+```
+
+Projections are explicitly presented as estimates rather than guaranteed outcomes.
+
+---
+
+## Saving Plans vs. Savings Goals
+
+Cashbook separates two different financial concepts.
+
+### Saving Plans
+
+Saving Plans represent recurring monthly allocation targets.
+
+Example:
+
+```text
+Institute Fee → ₹3,500/month
+```
+
+Progress is derived from explicitly tagged transfers made during the relevant month.
+
+### Savings Goals
+
+Savings Goals represent accumulation objectives across time.
+
+Example:
+
+```text
+New Laptop → ₹80,000
+```
+
+Progress is derived from explicitly tagged transfers across the lifetime of the goal.
+
+This separation prevents recurring monthly obligations from being conflated with long-term accumulation goals.
+
+---
+
+## Persistent Notification System
+
+Cashbook includes a persistent notification inbox supporting:
+
+```text
+REMINDER
+ALERT
+SUGGESTION
+INFO
+```
+
+Notifications are designed as actionable recommendations rather than automatic financial mutations.
+
+The system includes deduplication keys to prevent repeated identical notifications for cases such as:
+
+* recurring financial expectations,
+* credit-card dues,
+* spending budgets.
+
+Supported workflows include:
+
+### Record Transaction
+
+Pre-fills the transaction form using the notification context.
+
+The user must still review and explicitly confirm the transaction.
+
+### Not Received
+
+Leaves the recurring rule unchanged while marking the expectation as delayed.
+
+### Snooze
+
+Postpones the notification for:
+
+* 1 day
+* 3 days
+* 7 days
+
+Snoozing does not modify financial data.
+
+### Dismiss / Resolve
+
+Updates the notification state without changing financial records.
+
+---
+
+## Data Import & Export
+
+### CSV Export
+
+Transactions can be exported as clean, portable CSV data.
+
+### CSV Import
+
+CSV imports perform validation of:
+
+* headers,
+* data types,
+* references.
+
+Duplicate IDs are automatically skipped, providing safe **add-only import behavior**.
+
+Before importing, the application provides an interactive preview containing:
+
+```text
+Valid
+Skipped
+Invalid
+```
+
+The user explicitly confirms the import after reviewing the result.
+
+---
+
+## Full Database Backup & Restore
+
+Cashbook supports complete JSON backups containing:
+
+* all 9 IndexedDB object stores,
+* application preferences.
+
+The restore workflow includes:
+
+1. Schema validation
+2. Pre-flight record counts
+3. Destructive overwrite warning
+4. Explicit confirmation
+
+Restoration requires the user to type:
+
+```text
+RESTORE
+```
+
+before the existing database can be overwritten.
+
+This is designed to make destructive recovery operations deliberate rather than accidental.
+
+---
+
+## Database Verification
+
+A dedicated verification tool audits the local database for:
+
+* broken foreign keys,
+* orphan records,
+* duplicate IDs,
+* invalid amounts.
+
+Potential repairs are not performed silently.
+
+Detected issues are presented for explicit user confirmation before financial data is modified.
+
+---
+
+## Storage Monitoring
+
+Because the application stores data locally in the browser, Cashbook includes storage monitoring using:
+
+```javascript
+navigator.storage.estimate()
+```
+
+The application provides:
+
+* storage quota estimation,
+* an **80% warning threshold**,
+* a **90% critical threshold**,
+* historical storage growth analysis,
+* 30–90 day linear capacity-runway forecasting.
+
+---
+
+## Project Structure
+
+```text
 Cashbook/
-├── index.html                  # Single-page application shell, semantic layout, dialog modals
+│
+├── index.html
+│
 ├── css/
-│   └── style.css               # Clean, responsive UI with light/dark theme variables
+│   └── style.css
+│
 ├── js/
-│   ├── config.js               # Centralized configuration & localStorage preferences
-│   ├── database.js             # IndexedDB engine, schema migrations, and batch operations
-│   ├── calculations.js         # Pure accounting calculation engine
-│   ├── accounts.js             # Accounts entity management (bank, cash, credit card)
-│   ├── categories.js           # Categories management (income, expense, hierarchy)
-│   ├── transactions.js         # Transaction operations, validations & consequence analysis
-│   ├── recurring.js            # Recurring rules engine
-│   ├── debts.js                # Debts & loan management (receivables & payables)
-│   ├── plans.js                # Saving plans, savings goals & spending limits
-│   ├── notifications.js        # Persistent notification inbox & deduplication
-│   ├── analytics.js            # Dashboard KPI metrics & pure vanilla SVG charts
-│   ├── csv.js                  # CSV import/export & duplicate skip engine
-│   ├── backup.js               # Full database JSON backup & restore
-│   ├── storage.js              # Storage quota monitor & 30-90 day growth forecasting
-│   ├── verification.js         # Diagnostic referential integrity auditor & repair tools
-│   └── app.js                  # App controller, router, modal bindings & setup wizard
+│   ├── config.js
+│   ├── database.js
+│   ├── calculations.js
+│   ├── accounts.js
+│   ├── categories.js
+│   ├── transactions.js
+│   ├── recurring.js
+│   ├── debts.js
+│   ├── plans.js
+│   ├── notifications.js
+│   ├── analytics.js
+│   ├── csv.js
+│   ├── backup.js
+│   ├── storage.js
+│   ├── verification.js
+│   └── app.js
+│
 ├── archive/
-│   └── README.md               # User documentation regarding private local backups
+│   └── README.md
+│
 ├── test/
-│   ├── test-runner.js          # Headless accounting formula & double-entry test suite
-│   └── test-validation.js      # CSV parser & referential integrity test suite
-└── README.md                   # Application documentation
+│   ├── test-runner.js
+│   └── test-validation.js
+│
+└── README.md
 ```
+
+The codebase is separated by responsibility rather than placing the application's logic into a single JavaScript file.
+
+The modules cover:
+
+* configuration,
+* database and migrations,
+* accounting calculations,
+* account management,
+* category management,
+* transaction processing,
+* recurring rules,
+* debts,
+* savings and spending plans,
+* notifications,
+* analytics,
+* CSV processing,
+* backup and restore,
+* storage monitoring,
+* database verification,
+* application control.
 
 ---
 
-## Running the Application
+## Testing
 
-### Option A: Local Browser (No installation needed)
-Simply open `index.html` directly in any modern web browser:
-```bash
-# On Windows PowerShell
-Start-Process index.html
-```
+Cashbook includes automated tests for the core financial and data-validation logic.
 
-### Option B: Local HTTP Server
-```bash
-# Using Python
-python -m http.server 8080
-
-# Or using Node
-npx serve .
-```
-Then navigate to `http://localhost:8080`.
-
-### Option C: GitHub Pages
-1. Push this repository to GitHub.
-2. Go to **Settings → Pages**.
-3. Set the source branch to `main` and root `/`.
-4. Your static application is live securely over HTTPS with zero backend dependencies.
-
----
-
-## Running Automated Tests
-
-Cashbook includes automated test suites to verify accounting accuracy and data validation:
 ```bash
 node test/test-runner.js
 node test/test-validation.js
 ```
 
+The test suites cover:
+
+* accounting formulas,
+* double-entry behavior,
+* CSV parsing,
+* validation,
+* referential integrity.
+
+The separation of the calculation engine from the UI also allows core financial logic to be tested independently of browser presentation.
+
 ---
 
-## Security & Privacy
+## Running Locally
 
-1. **Zero External Data Transmission**: All transaction data, accounts, debts, and plans remain strictly inside your browser's IndexedDB. No servers, no tracking, and no external analytics.
-2. **Local Disaster Recovery**: Because clearing browser site data can delete IndexedDB databases, perform regular backups using the **More / Admin → Backup & Restore** feature and store the JSON backup file in a private, encrypted offline folder.
-3. **No Public Repository Backups**: Personal financial backups must remain outside version control (see `archive/README.md`).
+Cashbook requires no installation or build process.
+
+### Open directly
+
+On Windows PowerShell:
+
+```powershell
+Start-Process index.html
+```
+
+### Run through a local HTTP server
+
+Using Python:
+
+```bash
+python -m http.server 8080
+```
+
+Or using Node:
+
+```bash
+npx serve .
+```
+
+Then open:
+
+```text
+http://localhost:8080
+```
+
+---
+
+## Deployment
+
+Cashbook is designed as a static application and can be deployed directly to GitHub Pages.
+
+No backend server, cloud database, API, or build pipeline is required.
+
+Typical deployment:
+
+```text
+GitHub Repository
+        ↓
+GitHub Pages
+        ↓
+Static HTML/CSS/JavaScript
+        ↓
+IndexedDB in the user's browser
+```
+
+Financial data remains local to the browser rather than being transmitted to the hosting server.
+
+---
+
+## Privacy & Data Ownership
+
+Cashbook follows a local-first privacy model.
+
+Transaction data, accounts, debts, plans, and other financial records remain inside the browser's IndexedDB database.
+
+The application has:
+
+* no backend,
+* no external database,
+* no tracking,
+* no external analytics,
+* no financial data transmission.
+
+Because browser site data can be cleared, users are expected to maintain regular backups through the application's **More / Admin → Backup & Restore** functionality.
+
+Personal financial backups should be stored separately in a private, encrypted offline folder and should not be committed to version control.
+
+Additional backup practices are documented in:
+
+```text
+archive/README.md
+```
+
+---
+
+## What This Project Demonstrates
+
+Cashbook is primarily an engineering project focused on building a reliable client-side data system.
+
+It demonstrates practical experience with:
+
+* **IndexedDB database architecture**
+* **Schema versioning and migrations**
+* **Double-entry accounting logic**
+* **Financial domain modeling**
+* **State derivation from immutable transaction history**
+* **Referential integrity**
+* **Data validation**
+* **Client-side persistence**
+* **CSV parsing and validation**
+* **JSON backup and disaster recovery**
+* **Data integrity auditing and repair**
+* **Financial analytics and forecasting**
+* **SVG-based data visualization**
+* **Event-driven notification workflows**
+* **Modular JavaScript architecture**
+* **Automated testing**
+* **Privacy-first offline application design**
+* **Static web deployment**
+
+The project deliberately avoids frameworks and backend infrastructure in order to demonstrate the underlying engineering concepts directly through browser APIs, JavaScript, data structures, persistence, validation, and application architecture.
