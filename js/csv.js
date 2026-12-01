@@ -20,6 +20,8 @@
     'debtId',
     'savingPlanId',
     'savingsGoalId',
+    'retrospectiveGroupId',
+    'balanceDelta',
     'remark'
   ];
 
@@ -144,7 +146,7 @@
       const duplicateRows = [];
       const invalidRows = [];
 
-      const validTypes = ['income', 'expense', 'transfer', 'adjustment', 'debt_lend', 'debt_borrow', 'debt_repayment'];
+      const validTypes = ['income', 'expense', 'transfer', 'adjustment', 'debt_lend', 'debt_borrow', 'debt_repayment', 'retrospective_offset'];
 
       for (let i = 1; i < parsed.length; i++) {
         const rowData = parsed[i];
@@ -186,9 +188,21 @@
         }
 
         // Validate references
-        if (['income', 'expense', 'adjustment'].includes(rowObj.type)) {
+        if (['income', 'expense', 'adjustment', 'retrospective_offset'].includes(rowObj.type)) {
           if (!rowObj.accountId || !accountIds.has(rowObj.accountId)) {
             errors.push(`Referenced account "${rowObj.accountId}" does not exist.`);
+          }
+        }
+
+        if (rowObj.type === 'retrospective_offset') {
+          const balanceDelta = Number(rowObj.balanceDelta);
+          if (!rowObj.retrospectiveGroupId) {
+            errors.push('Retrospective balance offset must be linked to its retrospective entry.');
+          }
+          if (!Number.isFinite(balanceDelta) || balanceDelta === 0 || Math.abs(balanceDelta) !== amount) {
+            errors.push('Retrospective balance offset must include a matching non-zero balanceDelta.');
+          } else {
+            rowObj.balanceDelta = balanceDelta;
           }
         }
 

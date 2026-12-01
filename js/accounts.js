@@ -75,12 +75,23 @@
       if (!existing) {
         throw new Error(`Account with ID "${id}" not found.`);
       }
+      if (updates.name !== undefined && !String(updates.name).trim()) {
+        throw new Error('Account name is required.');
+      }
+      if (updates.type !== undefined && !['bank', 'cash', 'credit_card'].includes(updates.type)) {
+        throw new Error('Invalid account type. Allowed: bank, cash, credit_card.');
+      }
+
+      const type = updates.type !== undefined ? updates.type : existing.type;
 
       const updated = {
         ...existing,
         name: updates.name ? updates.name.trim() : existing.name,
+        type,
         active: updates.active !== undefined ? Boolean(updates.active) : existing.active,
-        creditLimit: existing.type === 'credit_card' ? (Number(updates.creditLimit) || 0) : null,
+        creditLimit: type === 'credit_card'
+          ? (updates.creditLimit !== undefined ? (Number(updates.creditLimit) || 0) : (existing.type === 'credit_card' ? existing.creditLimit : 0))
+          : null,
         remark: updates.remark !== undefined ? updates.remark.trim() : existing.remark,
         updatedAt: new Date().toISOString()
       };

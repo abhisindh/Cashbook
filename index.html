@@ -441,12 +441,62 @@
         <!-- Admin Sub-navigation -->
         <div class="sub-nav">
           <button class="sub-tab active" data-admin-sub="accounts">Accounts</button>
+          <button class="sub-tab" data-admin-sub="retrospective">Retrospective Entries</button>
           <button class="sub-tab" data-admin-sub="categories">Categories</button>
           <button class="sub-tab" data-admin-sub="csv">CSV Import/Export</button>
           <button class="sub-tab" data-admin-sub="backup">Backup & Restore</button>
           <button class="sub-tab" data-admin-sub="storage">Storage</button>
           <button class="sub-tab" data-admin-sub="verification">DB Verification</button>
           <button class="sub-tab" data-admin-sub="settings">Settings</button>
+        </div>
+
+        <div id="admin-sub-retrospective" class="admin-subview" style="display: none; margin-top: 14px;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="material-icons">history</span><span>Record a Retrospective Entry</span></div>
+            </div>
+            <p class="form-help" style="margin: 0 0 16px;">Record an income or expense you remember later. The paired balance offset keeps the account at the current balance you enter. This entry is separate from the normal Add transaction flow.</p>
+            <form id="retrospective-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="retro-account">Bank or cash account</label>
+                  <select id="retro-account" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="retro-current-balance">Current balance to preserve</label>
+                  <input type="number" id="retro-current-balance" class="form-control" step="0.01" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="retro-type">Remembered transaction</label>
+                  <select id="retro-type" class="form-control" required>
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="retro-category">Category</label>
+                  <select id="retro-category" class="form-control" required></select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="retro-date">Date it happened</label>
+                  <input type="date" id="retro-date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label for="retro-amount">Amount</label>
+                  <input type="number" id="retro-amount" class="form-control" min="0.01" step="0.01" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="retro-remark">Note (optional)</label>
+                <input type="text" id="retro-remark" class="form-control" maxlength="300" placeholder="What was this remembered transaction?">
+              </div>
+              <button type="submit" class="btn btn-primary"><span class="material-icons">add</span><span>Save Retrospective Entry</span></button>
+            </form>
+          </div>
         </div>
 
         <!-- 1. Accounts Subtab -->
@@ -881,6 +931,7 @@
               <option value="cash">Cash (Asset)</option>
               <option value="credit_card">Credit Card (Liability)</option>
             </select>
+            <div class="form-help" id="acc-edit-type-help" style="display: none;">Changing the type changes how all historical transactions affect this account’s calculated balance.</div>
           </div>
 
           <div class="form-group" id="acc-credit-limit-group" style="display: none;">

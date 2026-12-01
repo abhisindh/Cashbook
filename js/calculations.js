@@ -92,6 +92,13 @@
             break;
           }
 
+          case 'retrospective_offset': {
+            if (balances[tx.accountId]) {
+              balances[tx.accountId].balance += Number(tx.balanceDelta) || 0;
+            }
+            break;
+          }
+
           case 'debt_lend': {
             // Money lent out from user's bank/cash account
             // Decreases the source account balance

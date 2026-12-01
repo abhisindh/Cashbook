@@ -362,7 +362,7 @@
       const tbody = document.querySelector('#dashboard-recent-tx-table tbody');
       if (!tbody) return;
 
-      const recent = transactions.slice(0, 6);
+      const recent = transactions.filter(tx => tx.type !== 'retrospective_offset').slice(0, 6);
       if (recent.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No transactions recorded yet.</td></tr>';
         return;
@@ -389,6 +389,7 @@
 
       // Filter transactions
       const filtered = data.transactions.filter(tx => {
+        if (tx.type === 'retrospective_offset') return false;
         if (typeFilter && tx.type !== typeFilter) return false;
         if (accFilter && tx.accountId !== accFilter && tx.fromAccountId !== accFilter && tx.toAccountId !== accFilter) return false;
         if (catFilter && tx.categoryId !== catFilter) return false;
@@ -476,6 +477,12 @@
           accountDisplay = accMap.get(tx.accountId)?.name || 'Account';
           categoryDisplay = 'Reconciliation';
           break;
+        case 'retrospective_offset':
+          badgeClass = 'badge-adjustment';
+          typeLabel = 'Retrospective Balance Offset';
+          accountDisplay = accMap.get(tx.accountId)?.name || 'Account';
+          categoryDisplay = 'Keeps current balance unchanged';
+          break;
         case 'debt_lend':
           badgeClass = 'badge-debt';
           typeLabel = 'Debt: Lent';
@@ -499,7 +506,6 @@
 
       const formattedAmount = window.CashbookConfig.formatCurrency(tx.amount);
       const formattedDate = window.CashbookConfig.formatDate(tx.date);
-
       return `
         <tr data-tx-id="${tx.id}">
           <td>${formattedDate}</td>
@@ -1029,6 +1035,9 @@
         case 'accounts':
           this.renderAdminAccounts(data);
           break;
+        case 'retrospective':
+          this.renderRetrospectiveAdmin(data);
+          break;
         case 'categories':
           this.renderAdminCategories(data);
           break;
@@ -1063,9 +1072,12 @@
             <td>${limitStr}</td>
             <td><span class="badge ${acc.active ? 'badge-income' : 'badge-expense'}">${acc.active ? 'Active' : 'Archived'}</span></td>
             <td>
+              <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn btn-secondary edit-account-btn" data-acc-id="${acc.id}" style="font-size: 11px; padding: 2px 6px;">Edit</button>
               <button class="btn btn-secondary toggle-account-archive-btn" data-acc-id="${acc.id}" style="font-size: 11px; padding: 2px 6px;">
                 ${acc.active ? 'Archive' : 'Restore'}
               </button>
+              </div>
             </td>
           </tr>
         `;
@@ -1083,6 +1095,46 @@
           await this.refreshAll();
         });
       });
+      tbody.querySelectorAll('.edit-account-btn').forEach(btn => {
+        btn.addEventListener('click', e => this.openEditAccountModal(e.currentTarget.getAttribute('data-acc-id')));
+      });
+    }
+
+    openEditAccountModal(accountId) {
+      const account = this.cachedData.accounts.find(a => a.id === accountId);
+      if (!account) return;
+      document.getElementById('account-edit-id').value = account.id;
+      document.getElementById('account-modal-title').textContent = 'Edit Account';
+      document.getElementById('acc-name').value = account.name;
+      document.getElementById('acc-type').value = account.type;
+      document.getElementById('acc-credit-limit').value = account.creditLimit || '';
+      document.getElementById('acc-remark').value = account.remark || '';
+      document.getElementById('acc-opening-balance').value = '';
+      document.getElementById('acc-opening-balance-group').style.display = 'none';
+      document.getElementById('acc-credit-limit-group').style.display = account.type === 'credit_card' ? 'block' : 'none';
+      document.getElementById('acc-edit-type-help').style.display = 'block';
+      this.openModal('modal-account');
+    }
+
+    renderRetrospectiveAdmin(data) {
+      const accountSelect = document.getElementById('retro-account');
+      const currentAccount = accountSelect.value;
+      const eligibleAccounts = data.accounts.filter(a => a.active && ['bank', 'cash'].includes(a.type));
+      accountSelect.innerHTML = eligibleAccounts.map(a => `<option value="${a.id}">${this.escapeHTML(a.name)} (${a.type})</option>`).join('');
+      if (eligibleAccounts.some(a => a.id === currentAccount)) accountSelect.value = currentAccount;
+      const selectedAccount = eligibleAccounts.find(a => a.id === accountSelect.value) || eligibleAccounts[0];
+      if (selectedAccount) {
+        accountSelect.value = selectedAccount.id;
+        document.getElementById('retro-current-balance').value = (data.accountBalances[selectedAccount.id]?.balance || 0).toFixed(2);
+      }
+      const type = document.getElementById('retro-type').value || 'expense';
+      const categories = data.categories.filter(c => c.active && c.type === type);
+      const categorySelect = document.getElementById('retro-category');
+      const selectedCategory = categorySelect.value;
+      categorySelect.innerHTML = categories.map(c => `<option value="${c.id}">${this.escapeHTML(c.name)}</option>`).join('');
+      if (categories.some(c => c.id === selectedCategory)) categorySelect.value = selectedCategory;
+      document.getElementById('retro-date').value ||= window.CashbookConfig.getTodayISO();
+
     }
 
     renderAdminCategories(data) {
@@ -1371,6 +1423,27 @@
       }
     }
 
+    async handleRetrospectiveSubmit(e) {
+      e.preventDefault();
+      const type = document.getElementById('retro-type').value;
+      try {
+        await window.CashbookTransactions.createRetrospective({
+          type,
+          accountId: document.getElementById('retro-account').value,
+          categoryId: document.getElementById('retro-category').value,
+          date: document.getElementById('retro-date').value,
+          amount: document.getElementById('retro-amount').value,
+          remark: document.getElementById('retro-remark').value
+        }, document.getElementById('retro-current-balance').value);
+        document.getElementById('retro-amount').value = '';
+        document.getElementById('retro-remark').value = '';
+        document.getElementById('retro-date').value = window.CashbookConfig.getTodayISO();
+        await this.refreshAll();
+      } catch (err) {
+        alert('Could not save retrospective entry: ' + err.message);
+      }
+    }
+
     confirmDeleteTransaction(txId) {
       window.CashbookTransactions.analyzeConsequences(txId, null).then(consequences => {
         const titleEl = document.getElementById('consequence-modal-title');
@@ -1584,6 +1657,14 @@
       // Transaction form submit
       document.getElementById('tx-form')?.addEventListener('submit', (e) => this.handleTxFormSubmit(e));
 
+      document.getElementById('retrospective-form')?.addEventListener('submit', (e) => this.handleRetrospectiveSubmit(e));
+      document.getElementById('retro-account')?.addEventListener('change', () => {
+        const accountId = document.getElementById('retro-account').value;
+        const balance = this.cachedData.accountBalances?.[accountId]?.balance || 0;
+        document.getElementById('retro-current-balance').value = Number(balance).toFixed(2);
+      });
+      document.getElementById('retro-type')?.addEventListener('change', () => this.renderRetrospectiveAdmin(this.cachedData));
+
       // Transaction type tabs inside modal
       document.querySelectorAll('#tx-type-tabs .seg-tab').forEach(tab => {
         tab.addEventListener('click', (e) => {
@@ -1726,6 +1807,7 @@
       // Admin Accounts
       document.getElementById('admin-add-account-btn')?.addEventListener('click', () => {
         document.getElementById('account-edit-id').value = '';
+        document.getElementById('account-modal-title').textContent = 'New Account';
         document.getElementById('acc-name').value = '';
         document.getElementById('acc-type').value = 'bank';
         document.getElementById('acc-credit-limit').value = '';
@@ -1733,6 +1815,7 @@
         document.getElementById('acc-remark').value = '';
         document.getElementById('acc-credit-limit-group').style.display = 'none';
         document.getElementById('acc-opening-balance-group').style.display = 'block';
+        document.getElementById('acc-edit-type-help').style.display = 'none';
         this.openModal('modal-account');
       });
 
@@ -1744,12 +1827,20 @@
       document.getElementById('account-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await window.CashbookAccounts.createAccount({
+          const editId = document.getElementById('account-edit-id').value;
+          const accountData = {
             name: document.getElementById('acc-name').value,
             type: document.getElementById('acc-type').value,
             creditLimit: document.getElementById('acc-credit-limit').value,
             remark: document.getElementById('acc-remark').value
-          }, document.getElementById('acc-opening-balance').value);
+          };
+          if (editId) {
+            const existing = this.cachedData.accounts.find(a => a.id === editId);
+            if (existing && existing.type !== accountData.type && !confirm('Changing this account type changes how all its historical transactions affect the calculated balance. Continue?')) return;
+            await window.CashbookAccounts.updateAccount(editId, accountData);
+          } else {
+            await window.CashbookAccounts.createAccount(accountData, document.getElementById('acc-opening-balance').value);
+          }
 
           this.closeModal('modal-account');
           await this.refreshAll();

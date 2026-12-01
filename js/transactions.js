@@ -166,6 +166,47 @@
       return transaction;
     }
 
+    async createRetrospective(txData, targetBalance) {
+      const target = Number(targetBalance);
+      if (!Number.isFinite(target)) throw new Error('Enter the current account balance.');
+      const validation = await this.validate(txData, false);
+      if (!validation.isValid) throw new Error(validation.errors.join(' '));
+      if (!['income', 'expense'].includes(txData.type)) throw new Error('Retrospective entries support income and expense transactions.');
+
+      const account = await this.db.get('accounts', txData.accountId);
+      if (!account || !['bank', 'cash'].includes(account.type)) {
+        throw new Error('Retrospective entries are available for bank and cash accounts.');
+      }
+
+      const [accounts, transactions, debts] = await Promise.all([
+        this.db.getAll('accounts'), this.db.getAll('transactions'), this.db.getAll('debts')
+      ]);
+      const balances = window.CashbookCalculations.calculateAccountBalances(accounts, transactions, debts);
+      const currentBalance = Number(balances[account.id]?.balance) || 0;
+      const amount = Math.round(Number(txData.amount) * 100) / 100;
+      const transactionDelta = txData.type === 'income' ? amount : -amount;
+      const balanceDelta = Math.round((target - currentBalance - transactionDelta) * 100) / 100;
+      const groupId = this.db.generateId('retro');
+      const now = new Date().toISOString();
+      const transaction = {
+        id: this.db.generateId('tx'), date: txData.date, type: txData.type, amount,
+        accountId: account.id, categoryId: txData.categoryId || null,
+        remark: txData.remark ? txData.remark.trim() : '', createdAt: now,
+        retrospectiveGroupId: groupId
+      };
+      const records = [transaction];
+      if (balanceDelta !== 0) {
+        records.push({
+          id: this.db.generateId('tx'), date: window.CashbookConfig.getTodayISO(),
+          type: 'retrospective_offset', amount: Math.abs(balanceDelta), balanceDelta,
+          accountId: account.id, remark: 'Paired balance offset for retrospective entry',
+          createdAt: now, retrospectiveGroupId: groupId
+        });
+      }
+      await this.db.batchAdd('transactions', records);
+      return { transaction, groupId, balanceDelta };
+    }
+
     /**
      * Analyze consequences before editing or deleting a transaction
      */
@@ -261,6 +302,8 @@
         throw new Error(`Transaction "${id}" not found.`);
       }
 
+      // Retrospective entries are ordinary transactions after creation. Their
+      // original balance offset remains as the reconciliation created at entry time.
       await this.db.delete('transactions', id);
 
       if (existing.debtId) {
