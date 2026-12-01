@@ -25,6 +25,42 @@
       return await this.db.get('debts', id);
     }
 
+    async updateDebt(id, updates) {
+      const debt = await this.getById(id);
+      if (!debt) throw new Error('Debt not found.');
+      const allTx = await this.db.getAll('transactions');
+      const repayments = allTx.filter(tx => tx.debtId === id && tx.type === 'debt_repayment').reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+      const principal = Number(updates.principal);
+      if (!Number.isFinite(principal) || principal <= 0) throw new Error('Principal must be greater than zero.');
+      if (principal < repayments) throw new Error('Principal cannot be less than repayments already recorded.');
+      if (!updates.person || !updates.person.trim()) throw new Error('Person name is required.');
+      if (!updates.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(updates.startDate)) throw new Error('Valid start date is required.');
+      const updated = { ...debt, person: updates.person.trim(), principal: Math.round(principal * 100) / 100, startDate: updates.startDate, remark: updates.remark ? updates.remark.trim() : '', updatedAt: new Date().toISOString() };
+      await this.db.put('debts', updated);
+      const initial = allTx.find(tx => tx.debtId === id && ['debt_lend', 'debt_borrow'].includes(tx.type));
+      if (initial) await this.db.put('transactions', {
+        ...initial,
+        amount: updated.principal,
+        date: updated.startDate,
+        remark: updated.remark || `${debt.direction === 'lent' ? 'Lent money to' : 'Borrowed money from'} ${updated.person}`
+      });
+      if (principal > debt.principal && principal > repayments && debt.status === 'settled') {
+        updated.status = 'active'; delete updated.settlementReason; delete updated.settlementNote; delete updated.settledAt;
+        await this.db.put('debts', updated);
+      }
+      return updated;
+    }
+
+    async deleteDebt(id) {
+      const db = await this.db.getDb();
+      const [transactions, notifications] = await Promise.all([this.db.getAll('transactions'), this.db.getAll('notifications')]);
+      const tx = db.transaction(['debts', 'transactions', 'notifications'], 'readwrite');
+      tx.objectStore('debts').delete(id);
+      transactions.filter(item => item.debtId === id).forEach(item => tx.objectStore('transactions').delete(item.id));
+      notifications.filter(item => item.sourceType === 'debt' && item.sourceId === id).forEach(item => tx.objectStore('notifications').delete(item.id));
+      await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('Debt deletion failed.')); });
+    }
+
     /**
      * Create a new debt and its initial financial transaction in one explicit user-confirmed workflow.
      */

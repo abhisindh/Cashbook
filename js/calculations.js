@@ -463,7 +463,7 @@
         }
       }
 
-      return savingPlans.filter(p => p.active).map(plan => {
+      return savingPlans.map(plan => {
         const monthlyTarget = Number(plan.monthlyTarget) || 0;
         const actualAllocated = actualByPlan.get(plan.id) || 0;
         const remaining = Math.max(0, monthlyTarget - actualAllocated);

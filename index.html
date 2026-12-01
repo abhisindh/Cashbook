@@ -1203,6 +1203,27 @@
   <!-- ========================================== -->
   <!-- MODAL: SETTLE DEBT MANUALLY                -->
   <!-- ========================================== -->
+  <div class="modal-overlay" id="modal-debt-edit">
+    <div class="modal">
+      <div class="modal-header"><div class="modal-title">Edit Debt or Loan</div><button class="btn btn-ghost btn-icon close-modal-btn">&times;</button></div>
+      <div class="modal-body">
+        <form id="debt-edit-form">
+          <input type="hidden" id="edit-debt-id">
+          <div class="form-help" id="edit-debt-direction" style="margin-bottom:12px;"></div>
+          <div class="form-group"><label class="form-label">Person</label><input id="edit-debt-person" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Principal</label><input id="edit-debt-principal" type="number" min="0.01" step="0.01" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Start Date</label><input id="edit-debt-date" type="date" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Remark</label><input id="edit-debt-remark" class="form-control"></div>
+          <div class="form-help">Principal cannot be reduced below repayments already recorded. Changes update the original account transaction.</div>
+          <div class="modal-footer" style="padding:12px 0 0;background:none;"><button type="button" class="btn btn-secondary close-modal-btn">Cancel</button><button type="submit" class="btn btn-primary">Save Changes</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SETTLE DEBT MANUALLY                -->
+  <!-- ========================================== -->
   <div class="modal-overlay" id="modal-debt-settle">
     <div class="modal">
       <div class="modal-header">

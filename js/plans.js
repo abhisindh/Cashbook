@@ -57,6 +57,8 @@
     async updateSavingPlan(id, updates) {
       const existing = await this.getSavingPlanById(id);
       if (!existing) throw new Error(`Saving plan "${id}" not found.`);
+      if (updates.name !== undefined && !updates.name.trim()) throw new Error('Saving plan name is required.');
+      if (updates.monthlyTarget !== undefined && (!Number.isFinite(Number(updates.monthlyTarget)) || Number(updates.monthlyTarget) <= 0)) throw new Error('Monthly target must be greater than zero.');
 
       const updated = {
         ...existing,
@@ -123,6 +125,8 @@
     async updateSavingsGoal(id, updates) {
       const existing = await this.getSavingsGoalById(id);
       if (!existing) throw new Error(`Savings goal "${id}" not found.`);
+      if (updates.name !== undefined && !updates.name.trim()) throw new Error('Goal name is required.');
+      if (updates.targetAmount !== undefined && (!Number.isFinite(Number(updates.targetAmount)) || Number(updates.targetAmount) <= 0)) throw new Error('Target amount must be greater than zero.');
 
       const updated = {
         ...existing,
@@ -203,9 +207,30 @@
       return updated;
     }
 
+    async reviseSpendingLimit(id, data) {
+      const existing = await this.getSpendingLimitById(id);
+      if (!existing) throw new Error(`Spending limit "${id}" not found.`);
+      if (!data.startDate || data.startDate <= existing.startDate) throw new Error('The revised limit must start after the existing limit began, so past reports remain unchanged.');
+      const previousDay = new Date(`${data.startDate}T00:00:00`);
+      previousDay.setDate(previousDay.getDate() - 1);
+      const endDate = `${previousDay.getFullYear()}-${String(previousDay.getMonth() + 1).padStart(2, '0')}-${String(previousDay.getDate()).padStart(2, '0')}`;
+      const replacement = { categoryId: data.categoryId, amount: data.amount, period: existing.period, startDate: data.startDate };
+      const newLimit = await this.createSpendingLimit(replacement);
+      await this.updateSpendingLimit(id, { active: false, endDate });
+      return newLimit;
+    }
+
     async removeSpendingLimit(id) {
-      await this.db.delete('spendingLimits', id);
-      return { action: 'deleted', message: 'Spending limit removed.' };
+      const existing = await this.getSpendingLimitById(id);
+      if (!existing) return { action: 'deleted', message: 'Spending limit was already removed.' };
+      const today = window.CashbookConfig.getTodayISO();
+      if (today < existing.startDate) {
+        await this.db.delete('spendingLimits', id);
+        return { action: 'deleted', message: 'Future spending limit deleted.' };
+      }
+      const endDate = today;
+      await this.updateSpendingLimit(id, { active: false, endDate });
+      return { action: 'archived', message: 'Spending limit stopped. Its past reporting history is preserved.' };
     }
   }
 

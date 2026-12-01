@@ -748,9 +748,9 @@
               <strong>${this.escapeHTML(p.name)}</strong>
               ${p.isCompleted ? '<span class="badge badge-income" style="margin-left: 8px;">Target Met</span>' : ''}
             </div>
-            <button class="btn btn-secondary quick-alloc-plan-btn" data-plan-id="${p.id}" style="font-size: 11px; padding: 2px 8px;">
-              Allocate Money
-            </button>
+            ${p.active ? `<button class="btn btn-secondary quick-alloc-plan-btn" data-plan-id="${p.id}" style="font-size: 11px; padding: 2px 8px;">Allocate Money</button>` : '<span class="badge badge-adjustment">Archived</span>'}
+            <button class="btn btn-ghost edit-plan-btn" data-plan-id="${p.id}" style="font-size: 11px; padding: 2px 8px;">Edit</button>
+            <button class="btn btn-ghost delete-plan-btn" data-plan-id="${p.id}" style="color: var(--danger); font-size: 11px; padding: 2px 8px;">Delete</button>
           </div>
           <div class="progress-bar-bg">
             <div class="progress-bar-fill ${p.isCompleted ? 'success' : ''}" style="width: ${Math.min(100, p.percentage)}%;"></div>
@@ -771,6 +771,16 @@
           this.openAddTransactionModal('transfer', { savingPlanId: planId });
         });
       });
+      container.querySelectorAll('.edit-plan-btn').forEach(btn => btn.addEventListener('click', () => {
+        const p = plans.find(x => x.id === btn.dataset.planId); if (!p) return;
+        document.getElementById('sp-edit-id').value = p.id; document.getElementById('sp-name').value = p.name;
+        document.getElementById('sp-monthly-target').value = p.monthlyTarget; document.getElementById('sp-start-date').value = p.startDate || '';
+        document.getElementById('sp-remark').value = p.remark || ''; document.getElementById('sp-modal-title').textContent = 'Edit Saving Plan'; this.openModal('modal-saving-plan');
+      }));
+      container.querySelectorAll('.delete-plan-btn').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm('Delete this saving plan? Plans with linked transfers will be archived to preserve history.')) return;
+        try { const result = await window.CashbookPlans.removeSavingPlan(btn.dataset.planId); alert(result.message); await this.refreshAll(); } catch (err) { alert('Error: ' + err.message); }
+      }));
     }
 
     renderSavingsGoalsSub(data) {
@@ -795,9 +805,9 @@
               <strong>${this.escapeHTML(g.name)}</strong>
               ${g.isReached ? '<span class="badge badge-income" style="margin-left: 8px;">Reached!</span>' : ''}
             </div>
-            <button class="btn btn-secondary quick-alloc-goal-btn" data-goal-id="${g.id}" style="font-size: 11px; padding: 2px 8px;">
-              Contribute
-            </button>
+            ${g.active ? `<button class="btn btn-secondary quick-alloc-goal-btn" data-goal-id="${g.id}" style="font-size: 11px; padding: 2px 8px;">Contribute</button>` : '<span class="badge badge-adjustment">Archived</span>'}
+            <button class="btn btn-ghost edit-goal-btn" data-goal-id="${g.id}" style="font-size: 11px; padding: 2px 8px;">Edit</button>
+            <button class="btn btn-ghost delete-goal-btn" data-goal-id="${g.id}" style="color: var(--danger); font-size: 11px; padding: 2px 8px;">Delete</button>
           </div>
           <div class="progress-bar-bg">
             <div class="progress-bar-fill ${g.isReached ? 'success' : ''}" style="width: ${Math.min(100, g.percentage)}%;"></div>
@@ -820,6 +830,16 @@
           this.openAddTransactionModal('transfer', { savingsGoalId: goalId });
         });
       });
+      container.querySelectorAll('.edit-goal-btn').forEach(btn => btn.addEventListener('click', () => {
+        const g = goals.find(x => x.id === btn.dataset.goalId); if (!g) return;
+        document.getElementById('goal-edit-id').value = g.id; document.getElementById('goal-name').value = g.name;
+        document.getElementById('goal-target-amount').value = g.targetAmount; document.getElementById('goal-target-date').value = g.targetDate || '';
+        document.getElementById('goal-remark').value = g.remark || ''; document.getElementById('goal-modal-title').textContent = 'Edit Savings Goal'; this.openModal('modal-savings-goal');
+      }));
+      container.querySelectorAll('.delete-goal-btn').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm('Delete this savings goal? Goals with linked transfers will be archived to preserve history.')) return;
+        try { const result = await window.CashbookPlans.removeSavingsGoal(btn.dataset.goalId); alert(result.message); await this.refreshAll(); } catch (err) { alert('Error: ' + err.message); }
+      }));
     }
 
     renderSpendingLimitsSub(data) {
@@ -847,9 +867,10 @@
               <strong>${this.escapeHTML(l.categoryName)}</strong>
               ${l.isOverBudget ? '<span class="badge badge-expense" style="margin-left: 8px;">Over Budget</span>' : ''}
             </div>
-            <button class="btn btn-ghost delete-limit-btn" data-limit-id="${l.id}" style="color: var(--danger); font-size: 11px;">
-              Delete
-            </button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-secondary edit-limit-btn" data-limit-id="${l.id}" style="font-size:11px;">Edit</button>
+              <button class="btn btn-ghost delete-limit-btn" data-limit-id="${l.id}" style="color: var(--danger); font-size: 11px;">Delete</button>
+            </div>
           </div>
           <div class="progress-bar-bg">
             <div class="progress-bar-fill ${l.isOverBudget ? 'danger' : (l.percentage > 80 ? 'warning' : 'success')}" style="width: ${Math.min(100, l.percentage)}%;"></div>
@@ -868,10 +889,22 @@
       container.querySelectorAll('.delete-limit-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const limitId = e.currentTarget.getAttribute('data-limit-id');
-          await window.CashbookPlans.removeSpendingLimit(limitId);
-          await this.refreshAll();
+          if (!confirm('Stop this spending limit? Previous month reporting will be preserved.')) return;
+          try { const result = await window.CashbookPlans.removeSpendingLimit(limitId); alert(result.message); await this.refreshAll(); } catch (err) { alert('Error: ' + err.message); }
         });
       });
+      container.querySelectorAll('.edit-limit-btn').forEach(btn => btn.addEventListener('click', () => {
+        const l = limits.find(x => x.id === btn.dataset.limitId); if (!l) return;
+        const cats = this.cachedData.categories.filter(c => c.type === 'expense' && (c.active || c.id === l.categoryId));
+        document.getElementById('limit-category').innerHTML = cats.map(c => `<option value="${c.id}">${this.escapeHTML(c.name)}</option>`).join('');
+        document.getElementById('limit-edit-id').value = l.id; document.getElementById('limit-category').value = l.categoryId;
+        document.getElementById('limit-amount').value = l.limitAmount;
+        const nextMonth = new Date(`${currentMonth}-01T00:00:00`); nextMonth.setMonth(nextMonth.getMonth() + 1);
+        const afterExisting = new Date(`${l.startDate}T00:00:00`); afterExisting.setMonth(afterExisting.getMonth() + 1);
+        if (afterExisting > nextMonth) nextMonth.setTime(afterExisting.getTime());
+        document.getElementById('limit-start-date').value = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+        document.getElementById('limit-modal-title').textContent = 'Edit Spending Limit'; this.openModal('modal-spending-limit');
+      }));
     }
 
     renderRecurringRulesSub(data) {
@@ -901,6 +934,7 @@
               <button class="btn btn-secondary quick-trigger-rule-btn" data-rule-id="${r.id}" style="font-size: 11px; padding: 2px 8px;">
                 Record Now
               </button>
+              <button class="btn btn-secondary edit-rule-btn" data-rule-id="${r.id}" style="font-size: 11px; padding: 2px 8px;">Edit</button>
               <button class="btn btn-ghost delete-rule-btn" data-rule-id="${r.id}" style="color: var(--danger); font-size: 11px;">
                 Delete
               </button>
@@ -936,10 +970,22 @@
       container.querySelectorAll('.delete-rule-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const ruleId = e.currentTarget.getAttribute('data-rule-id');
-          await window.CashbookRecurring.deleteRule(ruleId);
-          await this.refreshAll();
+          if (!confirm('Delete this recurring rule? Existing transactions will remain unchanged.')) return;
+          try { await window.CashbookRecurring.deleteRule(ruleId); await this.refreshAll(); } catch (err) { alert('Error: ' + err.message); }
         });
       });
+      container.querySelectorAll('.edit-rule-btn').forEach(btn => btn.addEventListener('click', () => {
+        const r = rules.find(x => x.id === btn.dataset.ruleId); if (!r) return;
+        document.getElementById('rec-edit-id').value = r.id; document.getElementById('rec-name').value = r.name;
+        document.getElementById('rec-type').value = r.type; document.getElementById('rec-amount').value = r.amount;
+        const accounts = this.cachedData.accounts.filter(a => a.active || a.id === r.accountId);
+        document.getElementById('rec-account').innerHTML = accounts.map(a => `<option value="${a.id}">${this.escapeHTML(a.name)}</option>`).join('');
+        const cats = this.cachedData.categories.filter(c => c.active || c.id === r.categoryId);
+        document.getElementById('rec-category').innerHTML = cats.map(c => `<option value="${c.id}">${this.escapeHTML(c.name)} (${c.type})</option>`).join('');
+        document.getElementById('rec-account').value = r.accountId || ''; document.getElementById('rec-category').value = r.categoryId || '';
+        document.getElementById('rec-frequency').value = r.frequency; document.getElementById('rec-start-date').value = r.startDate;
+        document.getElementById('rec-modal-title').textContent = 'Edit Recurring Rule'; this.openModal('modal-recurring');
+      }));
     }
 
     renderDebtsSub(data) {
@@ -972,6 +1018,8 @@
                 ${isSettled ? `<span class="badge badge-adjustment" style="margin-left: 4px;">Settled (${d.settlementReason || 'paid'})</span>` : ''}
               </div>
               <div style="display: flex; gap: 6px;">
+                <button class="btn btn-secondary edit-debt-btn" data-debt-id="${d.id}" style="font-size: 11px; padding: 2px 8px;">Edit</button>
+                <button class="btn btn-ghost delete-debt-btn" data-debt-id="${d.id}" style="color:var(--danger); font-size:11px; padding:2px 8px;">Delete</button>
                 ${!isSettled ? `
                   <button class="btn btn-primary record-debt-repay-btn" data-debt-id="${d.id}" style="font-size: 11px; padding: 2px 8px;">
                     ${isLent ? 'Repayment Received' : 'Make Repayment'}
@@ -1023,6 +1071,18 @@
           await this.refreshAll();
         });
       });
+      container.querySelectorAll('.edit-debt-btn').forEach(btn => btn.addEventListener('click', () => {
+        const d = calculatedDebts.find(x => x.id === btn.dataset.debtId); if (!d) return;
+        document.getElementById('edit-debt-id').value = d.id; document.getElementById('edit-debt-person').value = d.person;
+        document.getElementById('edit-debt-principal').value = d.principal; document.getElementById('edit-debt-date').value = d.startDate;
+        document.getElementById('edit-debt-remark').value = d.remark || ''; document.getElementById('edit-debt-direction').textContent = d.direction === 'lent' ? 'Money Lent (Receivable)' : 'Money Borrowed (Payable)';
+        this.openModal('modal-debt-edit');
+      }));
+      container.querySelectorAll('.delete-debt-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const d = calculatedDebts.find(x => x.id === btn.dataset.debtId); if (!d) return;
+        if (!confirm(`Delete the debt with ${d.person}, including its original transaction and ${d.totalRepaid ? 'all repayment transactions' : 'any linked records'}? Account balances will be recalculated.`)) return;
+        try { await window.CashbookDebts.deleteDebt(d.id); await this.refreshAll(); } catch (err) { alert('Error: ' + err.message); }
+      }));
     }
 
     // ==========================================
@@ -1490,6 +1550,8 @@
       const catSelect = document.getElementById('limit-category');
       const cats = this.cachedData.categories.filter(c => c.active && c.type === 'expense');
       catSelect.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      document.getElementById('limit-edit-id').value = '';
+      document.getElementById('limit-modal-title').textContent = 'Set Spending Limit (Budget)';
       document.getElementById('limit-amount').value = '';
       document.getElementById('limit-start-date').value = `${window.CashbookConfig.getTodayISO().substring(0, 7)}-01`;
       this.openModal('modal-spending-limit');
@@ -1691,19 +1753,23 @@
         document.getElementById('sp-edit-id').value = '';
         document.getElementById('sp-name').value = '';
         document.getElementById('sp-monthly-target').value = '';
+        document.getElementById('sp-remark').value = '';
         document.getElementById('sp-start-date').value = window.CashbookConfig.getTodayISO();
+        document.getElementById('sp-modal-title').textContent = 'New Saving Plan';
         this.openModal('modal-saving-plan');
       });
 
       document.getElementById('saving-plan-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await window.CashbookPlans.createSavingPlan({
+          const data = {
             name: document.getElementById('sp-name').value,
             monthlyTarget: document.getElementById('sp-monthly-target').value,
             startDate: document.getElementById('sp-start-date').value,
             remark: document.getElementById('sp-remark').value
-          });
+          };
+          const id = document.getElementById('sp-edit-id').value;
+          if (id) await window.CashbookPlans.updateSavingPlan(id, data); else await window.CashbookPlans.createSavingPlan(data);
           this.closeModal('modal-saving-plan');
           await this.refreshAll();
         } catch (err) {
@@ -1716,18 +1782,22 @@
         document.getElementById('goal-name').value = '';
         document.getElementById('goal-target-amount').value = '';
         document.getElementById('goal-target-date').value = '';
+        document.getElementById('goal-remark').value = '';
+        document.getElementById('goal-modal-title').textContent = 'New Savings Goal';
         this.openModal('modal-savings-goal');
       });
 
       document.getElementById('savings-goal-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await window.CashbookPlans.createSavingsGoal({
+          const data = {
             name: document.getElementById('goal-name').value,
             targetAmount: document.getElementById('goal-target-amount').value,
             targetDate: document.getElementById('goal-target-date').value,
             remark: document.getElementById('goal-remark').value
-          });
+          };
+          const id = document.getElementById('goal-edit-id').value;
+          if (id) await window.CashbookPlans.updateSavingsGoal(id, data); else await window.CashbookPlans.createSavingsGoal(data);
           this.closeModal('modal-savings-goal');
           await this.refreshAll();
         } catch (err) {
@@ -1740,11 +1810,13 @@
       document.getElementById('spending-limit-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await window.CashbookPlans.createSpendingLimit({
+          const data = {
             categoryId: document.getElementById('limit-category').value,
             amount: document.getElementById('limit-amount').value,
             startDate: document.getElementById('limit-start-date').value
-          });
+          };
+          const id = document.getElementById('limit-edit-id').value;
+          if (id) await window.CashbookPlans.reviseSpendingLimit(id, data); else await window.CashbookPlans.createSpendingLimit(data);
           this.closeModal('modal-spending-limit');
           await this.refreshAll();
         } catch (err) {
@@ -1757,6 +1829,7 @@
         document.getElementById('rec-name').value = '';
         document.getElementById('rec-amount').value = '';
         document.getElementById('rec-start-date').value = window.CashbookConfig.getTodayISO();
+        document.getElementById('rec-modal-title').textContent = 'New Recurring Rule';
 
         const accSelect = document.getElementById('rec-account');
         accSelect.innerHTML = this.cachedData.accounts.filter(a => a.active).map(a => `<option value="${a.id}">${a.name}</option>`).join('');
@@ -1770,7 +1843,7 @@
       document.getElementById('recurring-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          await window.CashbookRecurring.createRule({
+          const data = {
             name: document.getElementById('rec-name').value,
             type: document.getElementById('rec-type').value,
             amount: document.getElementById('rec-amount').value,
@@ -1778,7 +1851,9 @@
             categoryId: document.getElementById('rec-category').value,
             frequency: document.getElementById('rec-frequency').value,
             startDate: document.getElementById('rec-start-date').value
-          });
+          };
+          const id = document.getElementById('rec-edit-id').value;
+          if (id) await window.CashbookRecurring.updateRule(id, data); else await window.CashbookRecurring.createRule(data);
           this.closeModal('modal-recurring');
           await this.refreshAll();
         } catch (err) {
@@ -1788,6 +1863,19 @@
 
       document.getElementById('add-debt-btn')?.addEventListener('click', () => {
         this.openAddTransactionModal('debt');
+      });
+
+      document.getElementById('debt-edit-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await window.CashbookDebts.updateDebt(document.getElementById('edit-debt-id').value, {
+            person: document.getElementById('edit-debt-person').value,
+            principal: document.getElementById('edit-debt-principal').value,
+            startDate: document.getElementById('edit-debt-date').value,
+            remark: document.getElementById('edit-debt-remark').value
+          });
+          this.closeModal('modal-debt-edit'); await this.refreshAll();
+        } catch (err) { alert('Error: ' + err.message); }
       });
 
       document.getElementById('debt-settle-form')?.addEventListener('submit', async (e) => {
