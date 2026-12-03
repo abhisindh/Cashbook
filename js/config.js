@@ -25,7 +25,9 @@
     backupReminderDays: 30,
     lastBackupDate: null,
     dismissedNotificationKeys: {},
-    theme: 'system' // 'system' | 'light' | 'dark'
+    theme: 'system', // 'system' | 'light' | 'dark'
+    accountOrder: [],
+    categoryOrder: []
   };
 
   class ConfigManager {

@@ -978,9 +978,9 @@
         const r = rules.find(x => x.id === btn.dataset.ruleId); if (!r) return;
         document.getElementById('rec-edit-id').value = r.id; document.getElementById('rec-name').value = r.name;
         document.getElementById('rec-type').value = r.type; document.getElementById('rec-amount').value = r.amount;
-        const accounts = this.cachedData.accounts.filter(a => a.active || a.id === r.accountId);
+        const accounts = this.orderByPreference(this.cachedData.accounts.filter(a => a.active || a.id === r.accountId), 'accountOrder');
         document.getElementById('rec-account').innerHTML = accounts.map(a => `<option value="${a.id}">${this.escapeHTML(a.name)}</option>`).join('');
-        const cats = this.cachedData.categories.filter(c => c.active || c.id === r.categoryId);
+        const cats = this.orderByPreference(this.cachedData.categories.filter(c => c.active || c.id === r.categoryId), 'categoryOrder');
         document.getElementById('rec-category').innerHTML = cats.map(c => `<option value="${c.id}">${this.escapeHTML(c.name)} (${c.type})</option>`).join('');
         document.getElementById('rec-account').value = r.accountId || ''; document.getElementById('rec-category').value = r.categoryId || '';
         document.getElementById('rec-frequency').value = r.frequency; document.getElementById('rec-start-date').value = r.startDate;
@@ -1114,7 +1114,8 @@
       const tbody = document.querySelector('#admin-accounts-table tbody');
       if (!tbody) return;
 
-      tbody.innerHTML = data.accounts.map(acc => {
+      const orderedAccounts = this.orderByPreference(data.accounts, 'accountOrder');
+      tbody.innerHTML = orderedAccounts.map((acc, index) => {
         const bal = data.accountBalances[acc.id] || { balance: 0, outstanding: 0 };
         const isCreditCard = acc.type === 'credit_card';
 
@@ -1133,6 +1134,8 @@
             <td><span class="badge ${acc.active ? 'badge-income' : 'badge-expense'}">${acc.active ? 'Active' : 'Archived'}</span></td>
             <td>
               <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn btn-secondary reorder-item-btn" data-order-key="accountOrder" data-item-id="${acc.id}" data-direction="-1" ${index === 0 ? 'disabled' : ''} title="Move up">↑</button>
+              <button class="btn btn-secondary reorder-item-btn" data-order-key="accountOrder" data-item-id="${acc.id}" data-direction="1" ${index === orderedAccounts.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
               <button class="btn btn-secondary edit-account-btn" data-acc-id="${acc.id}" style="font-size: 11px; padding: 2px 6px;">Edit</button>
               <button class="btn btn-secondary toggle-account-archive-btn" data-acc-id="${acc.id}" style="font-size: 11px; padding: 2px 6px;">
                 ${acc.active ? 'Archive' : 'Restore'}
@@ -1158,6 +1161,7 @@
       tbody.querySelectorAll('.edit-account-btn').forEach(btn => {
         btn.addEventListener('click', e => this.openEditAccountModal(e.currentTarget.getAttribute('data-acc-id')));
       });
+      this.bindOrderingButtons(tbody, data.accounts);
     }
 
     openEditAccountModal(accountId) {
@@ -1169,8 +1173,11 @@
       document.getElementById('acc-type').value = account.type;
       document.getElementById('acc-credit-limit').value = account.creditLimit || '';
       document.getElementById('acc-remark').value = account.remark || '';
-      document.getElementById('acc-opening-balance').value = '';
-      document.getElementById('acc-opening-balance-group').style.display = 'none';
+      const opening = (this.cachedData.transactions || []).filter(tx => tx.accountId === accountId && tx.type === 'adjustment' &&
+        (tx.openingBalance === true || tx.remark === 'Opening balance' || tx.remark === 'Opening negative balance'))
+        .reduce((sum, tx) => sum + (Number.isFinite(Number(tx.balanceDelta)) ? Number(tx.balanceDelta) : (tx.remark === 'Opening negative balance' ? -Number(tx.amount) : Number(tx.amount))), 0);
+      document.getElementById('acc-opening-balance').value = opening.toFixed(2);
+      document.getElementById('acc-opening-balance-group').style.display = 'block';
       document.getElementById('acc-credit-limit-group').style.display = account.type === 'credit_card' ? 'block' : 'none';
       document.getElementById('acc-edit-type-help').style.display = 'block';
       this.openModal('modal-account');
@@ -1179,7 +1186,7 @@
     renderRetrospectiveAdmin(data) {
       const accountSelect = document.getElementById('retro-account');
       const currentAccount = accountSelect.value;
-      const eligibleAccounts = data.accounts.filter(a => a.active && ['bank', 'cash'].includes(a.type));
+      const eligibleAccounts = this.orderByPreference(data.accounts.filter(a => a.active && ['bank', 'cash'].includes(a.type)), 'accountOrder');
       accountSelect.innerHTML = eligibleAccounts.map(a => `<option value="${a.id}">${this.escapeHTML(a.name)} (${a.type})</option>`).join('');
       if (eligibleAccounts.some(a => a.id === currentAccount)) accountSelect.value = currentAccount;
       const selectedAccount = eligibleAccounts.find(a => a.id === accountSelect.value) || eligibleAccounts[0];
@@ -1188,7 +1195,7 @@
         document.getElementById('retro-current-balance').value = (data.accountBalances[selectedAccount.id]?.balance || 0).toFixed(2);
       }
       const type = document.getElementById('retro-type').value || 'expense';
-      const categories = data.categories.filter(c => c.active && c.type === type);
+      const categories = this.orderByPreference(data.categories.filter(c => c.active && c.type === type), 'categoryOrder');
       const categorySelect = document.getElementById('retro-category');
       const selectedCategory = categorySelect.value;
       categorySelect.innerHTML = categories.map(c => `<option value="${c.id}">${this.escapeHTML(c.name)}</option>`).join('');
@@ -1203,7 +1210,8 @@
 
       const catMap = new Map(data.categories.map(c => [c.id, c]));
 
-      tbody.innerHTML = data.categories.map(cat => {
+      const orderedCategories = this.orderByPreference(data.categories, 'categoryOrder');
+      tbody.innerHTML = orderedCategories.map((cat, index) => {
         const parentName = cat.parentId ? (catMap.get(cat.parentId)?.name || 'Unknown') : '&mdash;';
 
         return `
@@ -1213,6 +1221,8 @@
             <td>${this.escapeHTML(parentName)}</td>
             <td><span class="badge ${cat.active ? 'badge-income' : 'badge-expense'}">${cat.active ? 'Active' : 'Archived'}</span></td>
             <td>
+              <button class="btn btn-secondary reorder-item-btn" data-order-key="categoryOrder" data-item-id="${cat.id}" data-direction="-1" ${index === 0 ? 'disabled' : ''} title="Move up">↑</button>
+              <button class="btn btn-secondary reorder-item-btn" data-order-key="categoryOrder" data-item-id="${cat.id}" data-direction="1" ${index === orderedCategories.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
               <button class="btn btn-secondary toggle-cat-archive-btn" data-cat-id="${cat.id}" style="font-size: 11px; padding: 2px 6px;">
                 ${cat.active ? 'Archive' : 'Restore'}
               </button>
@@ -1233,6 +1243,26 @@
           await this.refreshAll();
         });
       });
+      this.bindOrderingButtons(tbody, data.categories);
+    }
+
+    orderByPreference(items, key) {
+      const order = window.CashbookConfig.get(key) || [];
+      const positions = new Map(order.map((id, i) => [id, i]));
+      return [...items].sort((a, b) => (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+    }
+
+    bindOrderingButtons(container, items) {
+      container.querySelectorAll('.reorder-item-btn').forEach(btn => btn.addEventListener('click', async e => {
+        const { orderKey, itemId, direction } = e.currentTarget.dataset;
+        const ordered = this.orderByPreference(items, orderKey);
+        const from = ordered.findIndex(item => item.id === itemId);
+        const to = from + Number(direction);
+        if (from < 0 || to < 0 || to >= ordered.length) return;
+        [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+        window.CashbookConfig.set(orderKey, ordered.map(item => item.id));
+        await this.refreshAll();
+      }));
     }
 
     async renderAdminStorage() {
@@ -1296,6 +1326,10 @@
     openEditTransactionModal(txId) {
       const tx = this.cachedData.transactions.find(t => t.id === txId);
       if (!tx) return;
+      if (tx.type === 'adjustment' && (tx.openingBalance === true || tx.remark === 'Opening balance' || tx.remark === 'Opening negative balance')) {
+        this.openEditAccountModal(tx.accountId);
+        return;
+      }
 
       const modal = document.getElementById('modal-transaction');
       document.getElementById('tx-modal-title').textContent = 'Edit Transaction';
@@ -1344,7 +1378,7 @@
 
     populateTxModalDropdowns(prefill = null) {
       const data = this.cachedData;
-      const accounts = data.accounts.filter(a => a.active);
+      const accounts = this.orderByPreference(data.accounts.filter(a => a.active), 'accountOrder');
 
       // Accounts dropdowns
       const accSelect = document.getElementById('tx-account');
@@ -1381,7 +1415,7 @@
 
     populateCategoriesDropdown(txType) {
       const catSelect = document.getElementById('tx-category');
-      const cats = (this.cachedData.categories || []).filter(c => c.active && c.type === txType);
+      const cats = this.orderByPreference((this.cachedData.categories || []).filter(c => c.active && c.type === txType), 'categoryOrder');
       catSelect.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
     }
 
@@ -1423,7 +1457,7 @@
       const date = document.getElementById('tx-date').value;
       const amount = Number(document.getElementById('tx-amount').value);
       const remark = document.getElementById('tx-remark').value;
-      const activeTab = document.querySelector('#tx-type-tabs .seg-tab.active').getAttribute('data-tx-type');
+      const activeTab = document.querySelector('#tx-type-tabs .seg-tab.active')?.getAttribute('data-tx-type');
 
       try {
         let txPayload = { date, amount, remark };
@@ -1548,7 +1582,7 @@
 
     openSpendingLimitModal() {
       const catSelect = document.getElementById('limit-category');
-      const cats = this.cachedData.categories.filter(c => c.active && c.type === 'expense');
+      const cats = this.orderByPreference(this.cachedData.categories.filter(c => c.active && c.type === 'expense'), 'categoryOrder');
       catSelect.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
       document.getElementById('limit-edit-id').value = '';
       document.getElementById('limit-modal-title').textContent = 'Set Spending Limit (Budget)';
@@ -1832,10 +1866,10 @@
         document.getElementById('rec-modal-title').textContent = 'New Recurring Rule';
 
         const accSelect = document.getElementById('rec-account');
-        accSelect.innerHTML = this.cachedData.accounts.filter(a => a.active).map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+        accSelect.innerHTML = this.orderByPreference(this.cachedData.accounts.filter(a => a.active), 'accountOrder').map(a => `<option value="${a.id}">${a.name}</option>`).join('');
 
         const catSelect = document.getElementById('rec-category');
-        catSelect.innerHTML = this.cachedData.categories.filter(c => c.active).map(c => `<option value="${c.id}">${c.name} (${c.type})</option>`).join('');
+        catSelect.innerHTML = this.orderByPreference(this.cachedData.categories.filter(c => c.active), 'categoryOrder').map(c => `<option value="${c.id}">${c.name} (${c.type})</option>`).join('');
 
         this.openModal('modal-recurring');
       });
@@ -1925,6 +1959,15 @@
           if (editId) {
             const existing = this.cachedData.accounts.find(a => a.id === editId);
             if (existing && existing.type !== accountData.type && !confirm('Changing this account type changes how all its historical transactions affect the calculated balance. Continue?')) return;
+            const nextOpening = Number(document.getElementById('acc-opening-balance').value || 0);
+            const oldOpening = (this.cachedData.transactions || []).filter(tx => tx.accountId === editId && tx.type === 'adjustment' &&
+              (tx.openingBalance === true || tx.remark === 'Opening balance' || tx.remark === 'Opening negative balance'))
+              .reduce((sum, tx) => sum + (Number.isFinite(Number(tx.balanceDelta)) ? Number(tx.balanceDelta) : (tx.remark === 'Opening negative balance' ? -Number(tx.amount) : Number(tx.amount))), 0);
+            const delta = nextOpening - oldOpening;
+            const current = existing?.type === 'credit_card' ? -(this.cachedData.accountBalances[editId]?.outstanding || 0) : (this.cachedData.accountBalances[editId]?.balance || 0);
+            const projected = current + delta;
+            if (Math.abs(delta) >= 0.005 && !confirm(`If you edit ${existing.name}'s opening balance, your current balance will be ${window.CashbookConfig.formatCurrency(projected)}. Do you want to continue?`)) return;
+            await window.CashbookAccounts.updateOpeningBalance(editId, nextOpening);
             await window.CashbookAccounts.updateAccount(editId, accountData);
           } else {
             await window.CashbookAccounts.createAccount(accountData, document.getElementById('acc-opening-balance').value);
@@ -1945,7 +1988,7 @@
 
         const parentSel = document.getElementById('cat-parent');
         parentSel.innerHTML = '<option value="">-- None (Top Level) --</option>' +
-          this.cachedData.categories.filter(c => c.active).map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+          this.orderByPreference(this.cachedData.categories.filter(c => c.active), 'categoryOrder').map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
         this.openModal('modal-category');
       });

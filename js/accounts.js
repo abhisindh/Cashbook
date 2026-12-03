@@ -60,6 +60,8 @@
           date,
           type: 'adjustment',
           amount: Math.abs(balanceNum),
+          balanceDelta: balanceNum,
+          openingBalance: true,
           accountId: id,
           remark: balanceNum > 0 ? 'Opening balance' : 'Opening negative balance',
           createdAt: new Date().toISOString()
@@ -98,6 +100,35 @@
 
       await this.db.put('accounts', updated);
       return updated;
+    }
+
+    async updateOpeningBalance(id, openingBalance) {
+      const account = await this.getById(id);
+      if (!account) throw new Error(`Account with ID "${id}" not found.`);
+      const next = Number(openingBalance);
+      if (!Number.isFinite(next)) throw new Error('Opening balance must be a valid number.');
+      const txs = await this.db.getAll('transactions');
+      const opening = txs.filter(tx => tx.accountId === id && tx.type === 'adjustment' &&
+        (tx.openingBalance === true || tx.remark === 'Opening balance' || tx.remark === 'Opening negative balance'));
+      const old = opening.reduce((sum, tx) => sum + (Number.isFinite(Number(tx.balanceDelta)) ? Number(tx.balanceDelta) :
+        (tx.remark === 'Opening negative balance' ? -Number(tx.amount) : Number(tx.amount))), 0);
+      const delta = Math.round((next - old) * 100) / 100;
+      if (opening.length) {
+        const primary = opening[0];
+        primary.balanceDelta = Math.round((Number(primary.balanceDelta ?? (primary.remark === 'Opening negative balance' ? -primary.amount : primary.amount)) + delta) * 100) / 100;
+        primary.amount = Math.abs(primary.balanceDelta);
+        primary.remark = primary.balanceDelta < 0 ? 'Opening negative balance' : 'Opening balance';
+        primary.openingBalance = true;
+        await this.db.put('transactions', primary);
+        for (const extra of opening.slice(1)) await this.db.delete('transactions', extra.id);
+      } else if (delta !== 0) {
+        await this.db.add('transactions', {
+          id: this.db.generateId('tx'), date: window.CashbookConfig.getTodayISO(), type: 'adjustment',
+          amount: Math.abs(delta), balanceDelta: delta, openingBalance: true, accountId: id,
+          remark: delta < 0 ? 'Opening negative balance' : 'Opening balance', createdAt: new Date().toISOString()
+        });
+      }
+      return { oldOpeningBalance: old, openingBalance: next };
     }
 
     /**

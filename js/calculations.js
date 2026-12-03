@@ -84,9 +84,9 @@
             if (balances[tx.accountId]) {
               if (balances[tx.accountId].type === 'credit_card') {
                 // Positive adjustment on credit card reduces liability; negative increases liability
-                balances[tx.accountId].outstanding -= amount;
+                balances[tx.accountId].outstanding -= Number.isFinite(Number(tx.balanceDelta)) ? Number(tx.balanceDelta) : (tx.remark === 'Opening negative balance' ? -amount : amount);
               } else {
-                balances[tx.accountId].balance += amount;
+                balances[tx.accountId].balance += Number.isFinite(Number(tx.balanceDelta)) ? Number(tx.balanceDelta) : (tx.remark === 'Opening negative balance' ? -amount : amount);
               }
             }
             break;
